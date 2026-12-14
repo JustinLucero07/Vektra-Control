@@ -1,0 +1,20 @@
+/** Etiquetas legibles para las acciones del registro de auditoría. */
+export const AUDIT_LABELS: Record<string, string> = {
+  "auth.login.password_ok": "Contraseña correcta (falta 2FA)",
+  "auth.login.failed": "Intento de inicio fallido",
+  "auth.login.locked": "Inicio bloqueado por intentos",
+  "auth.login.success": "Inicio de sesión",
+  "auth.mfa.failed": "Código 2FA incorrecto",
+  "auth.mfa.backup_used": "Código de respaldo usado",
+  "auth.mfa.enabled": "2FA activado",
+  "auth.mfa.reconfigured": "2FA reconfigurado",
+  "auth.backup_codes.regenerated": "Códigos de respaldo regenerados",
+  "auth.reauth": "Identidad reconfirmada",
+  "auth.reauth.failed": "Reconfirmación fallida",
+  "auth.logout": "Cierre de sesión",
+  "auth.password.changed": "Contraseña cambiada",
+  "user.created": "Usuario creado",
+  "user.profile.updated": "Perfil actualizado",
+  "session.revoked": "Sesión cerrada remotamente",
+  "session.revoked_all": "Otras sesiones cerradas",
+};

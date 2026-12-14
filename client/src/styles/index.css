@@ -1,0 +1,119 @@
+@import "tailwindcss";
+@import "@fontsource-variable/inter";
+@import "@fontsource-variable/jetbrains-mono";
+
+/* ─── Tokens de diseño Vektra (extraídos del logo) ─────────────────── */
+@theme {
+  --font-sans: "Inter Variable", ui-sans-serif, system-ui, -apple-system, "Segoe UI", sans-serif;
+  --font-mono: "JetBrains Mono Variable", ui-monospace, "SFMono-Regular", monospace;
+
+  --color-bg: #07090e;
+  --color-surface: #0d1118;
+  --color-surface-2: #131925;
+  --color-surface-3: #1a2130;
+  --color-line: #1e2633;
+  --color-line-strong: #2a3444;
+
+  --color-fg: #e8ecf3;
+  --color-muted: #8691a5;
+  --color-subtle: #5b6578;
+
+  --color-cyan: #22e1e6;
+  --color-sky: #2fa6f2;
+  --color-blue: #1c68f1;
+  --color-blue-hover: #2f78f4;
+  --color-violet: #7e6be6;
+
+  --color-success: #2dd4a3;
+  --color-warning: #f5b544;
+  --color-danger: #f2576b;
+
+  --radius-xl: 0.75rem;
+  --radius-2xl: 1rem;
+
+  --ease-out-quart: cubic-bezier(0.25, 1, 0.5, 1);
+  --animate-fade-up: fade-up 360ms var(--ease-out-quart) both;
+  --animate-fade-in: fade-in 200ms ease-out both;
+
+  @keyframes fade-up {
+    from { opacity: 0; transform: translateY(6px); }
+    to { opacity: 1; transform: none; }
+  }
+  @keyframes loader {
+    from { transform: translateX(-100%); }
+    to { transform: translateX(200%); }
+  }
+  @keyframes fade-in {
+    from { opacity: 0; }
+    to { opacity: 1; }
+  }
+}
+
+@layer base {
+  html {
+    background: var(--color-bg);
+    color: var(--color-fg);
+    color-scheme: dark;
+    -webkit-font-smoothing: antialiased;
+    -moz-osx-font-smoothing: grayscale;
+    text-rendering: optimizeLegibility;
+    -webkit-tap-highlight-color: transparent;
+  }
+  body {
+    font-family: var(--font-sans);
+    font-size: 14px;
+    line-height: 1.5;
+    font-feature-settings: "cv11", "ss01";
+    min-height: 100dvh;
+  }
+  ::selection {
+    background: color-mix(in oklab, var(--color-sky) 35%, transparent);
+  }
+  :focus-visible {
+    outline: 2px solid var(--color-sky);
+    outline-offset: 2px;
+  }
+  input, textarea, select, button { font: inherit; }
+  /* Evita el zoom automático de iOS al enfocar inputs */
+  @media (max-width: 640px) {
+    input, textarea, select { font-size: 16px; }
+  }
+  * { scrollbar-width: thin; scrollbar-color: var(--color-line-strong) transparent; }
+}
+
+@layer components {
+  /* Etiqueta en versalitas espaciadas, como "SYSTEMS" en el logo */
+  .eyebrow {
+    font-size: 11px;
+    font-weight: 500;
+    letter-spacing: 0.16em;
+    text-transform: uppercase;
+    color: var(--color-muted);
+  }
+  .num {
+    font-family: var(--font-mono);
+    font-variant-numeric: tabular-nums;
+    letter-spacing: -0.01em;
+  }
+  .brand-gradient {
+    background-image: linear-gradient(100deg, var(--color-cyan) 0%, var(--color-sky) 45%, var(--color-blue) 100%);
+  }
+  .brand-text {
+    background-image: linear-gradient(100deg, var(--color-cyan), var(--color-sky) 50%, var(--color-blue));
+    -webkit-background-clip: text;
+    background-clip: text;
+    color: transparent;
+  }
+  /* Patrón de puntos tenue que evoca las "partículas" del isotipo */
+  .dot-grid {
+    background-image: radial-gradient(circle at 1px 1px, rgb(134 145 165 / 0.13) 1px, transparent 0);
+    background-size: 22px 22px;
+  }
+}
+
+@media (prefers-reduced-motion: reduce) {
+  *, *::before, *::after {
+    animation-duration: 0.01ms !important;
+    transition-duration: 0.01ms !important;
+  }
+}
