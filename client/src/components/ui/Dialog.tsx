@@ -27,7 +27,8 @@ export function Dialog({ open, onClose, title, description, children, footer, si
     const prevOverflow = document.body.style.overflow;
     document.body.style.overflow = "hidden";
     const t = setTimeout(() => {
-      const first = panel.current?.querySelector<HTMLElement>("input,button:not([data-close]),textarea,select,[tabindex]");
+      // Enfoca el primer campo editable; si no hay, el propio diálogo (nunca un botón destructivo).
+      const first = panel.current?.querySelector<HTMLElement>("[autofocus],input:not([type=hidden]):not([disabled]),textarea,select");
       (first ?? panel.current)?.focus();
     }, 30);
 

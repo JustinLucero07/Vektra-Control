@@ -13,10 +13,11 @@ interface FieldProps extends InputHTMLAttributes<HTMLInputElement> {
   error?: string;
   hint?: ReactNode;
   trailing?: ReactNode;
+  optional?: boolean;
 }
 
 export const Field = forwardRef<HTMLInputElement, FieldProps>(function Field(
-  { label, error, hint, trailing, className, id, type, ...rest },
+  { label, error, hint, trailing, optional, className, id, type, ...rest },
   ref,
 ) {
   const autoId = useId();
@@ -28,6 +29,7 @@ export const Field = forwardRef<HTMLInputElement, FieldProps>(function Field(
     <div className={cn("space-y-1.5", className)}>
       <label htmlFor={inputId} className="block text-[13px] font-medium text-fg/90">
         {label}
+        {optional && <span className="ml-1 font-normal text-subtle">(opcional)</span>}
       </label>
       <div className="relative">
         <input

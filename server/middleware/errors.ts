@@ -18,7 +18,8 @@ export function errorHandler(err: unknown, req: Request, res: Response, _next: N
     });
   }
   if (err instanceof HttpError) {
-    return res.status(err.status).json({ error: { message: err.message, code: err.code, details: err.details } });
+    const fields = (err.details as { fields?: Record<string, string> } | undefined)?.fields;
+    return res.status(err.status).json({ error: { message: err.message, code: err.code, details: err.details, fields } });
   }
   // Errores de body JSON malformado o demasiado grande.
   const e = err as { type?: string; status?: number };

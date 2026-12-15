@@ -1,15 +1,7 @@
 import {
   mysqlTable, int, bigint, varchar, char, text, boolean, datetime, json, mysqlEnum, index, uniqueIndex,
 } from "drizzle-orm/mysql-core";
-import { sql } from "drizzle-orm";
-
-const createdAt = () =>
-  datetime({ mode: "date" }).notNull().default(sql`CURRENT_TIMESTAMP`);
-const updatedAt = () =>
-  datetime({ mode: "date" })
-    .notNull()
-    .default(sql`CURRENT_TIMESTAMP`)
-    .$onUpdate(() => new Date());
+import { createdAt, updatedAt } from "./_common";
 
 export const users = mysqlTable(
   "users",
