@@ -43,7 +43,12 @@ export function explainStartupError(err: unknown, db?: DbContext): { title: stri
     ECONNREFUSED: ["No se pudo conectar a MySQL", ["Usa DB_HOST=localhost y DB_PORT=3306."]],
     ENOTFOUND: ["El servidor MySQL indicado no existe", ["Revisa DB_HOST; en Hostinger normalmente es localhost."]],
     ETIMEDOUT: ["La conexión a MySQL tardó demasiado", ["Usa DB_HOST=localhost y DB_PORT=3306."]],
-    ER_TABLE_EXISTS_ERROR: ["Ya existen tablas pero la app no tiene registro de migraciones", [
+    BOOTSTRAP_ADMIN: ["BOOTSTRAP_ADMIN_EMAIL o BOOTSTRAP_ADMIN_PASSWORD no son válidos", [
+      `Motivo: ${e?.message ?? ""}`,
+      "La contraseña debe tener mínimo 12 caracteres e incluir letras Y números (ej. VektraPanel2026seguro).",
+      "Corrige la variable y vuelve a desplegar. Cuando entres al panel, borra ambas variables.",
+    ]],
+        ER_TABLE_EXISTS_ERROR: ["Ya existen tablas pero la app no tiene registro de migraciones", [
       "Probablemente se crearon tablas a medias o a mano sin la tabla __migrations.",
       "Solución: en phpMyAdmin borra todas las tablas de la base y vuelve a desplegar (la app las crea sola), o importa db/vektra-control-completo.sql completo en una base vacía.",
     ]],

@@ -7,6 +7,13 @@ import { runJobs } from "./jobs";
 import { ensureDefaultCategories } from "./modules/expenses/routes";
 import { explainStartupError, startDiagnosticServer } from "./config/diagnostic";
 
+class BootstrapError extends Error {
+  code = "BOOTSTRAP_ADMIN";
+  constructor(public reasons: string[]) {
+    super(reasons.join("; "));
+  }
+}
+
 async function main() {
   await initDb();
   if (env.AUTO_MIGRATE) {
@@ -16,12 +23,17 @@ async function main() {
 
   // Primer administrador sin consola (solo si la tabla de usuarios está vacía).
   if (env.BOOTSTRAP_ADMIN_EMAIL && env.BOOTSTRAP_ADMIN_PASSWORD && (await countUsers()) === 0) {
-    await createUser({
-      email: env.BOOTSTRAP_ADMIN_EMAIL,
-      password: env.BOOTSTRAP_ADMIN_PASSWORD,
-      name: "Administrador",
-      role: "admin",
-    });
+    try {
+      await createUser({
+        email: env.BOOTSTRAP_ADMIN_EMAIL,
+        password: env.BOOTSTRAP_ADMIN_PASSWORD,
+        name: "Administrador",
+        role: "admin",
+      });
+    } catch (e) {
+      const issues = (e as { issues?: { message: string }[] }).issues;
+      throw new BootstrapError(issues ? issues.map((i) => i.message) : [(e as Error).message]);
+    }
     console.log(`✓ Administrador creado: ${env.BOOTSTRAP_ADMIN_EMAIL}. BORRA ya las variables BOOTSTRAP_ADMIN_*.`);
   }
 
