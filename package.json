@@ -67,5 +67,11 @@
     "drizzle-kit": "^0.31.11",
     "typescript": "^7.0.2"
   },
-  "main": "server.js"
+  "main": "server.js",
+  "overrides": {
+    "unzipper": "^0.12.5",
+    "uuid": "^11.1.1",
+    "glob": "^14.0.6",
+    "esbuild": "$esbuild"
+  }
 }
