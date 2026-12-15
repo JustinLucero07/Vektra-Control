@@ -23,6 +23,9 @@ const ExpensesPage = page(() => import("@/features/expenses/ExpensesPage"), (m) 
 const AppsPage = page(() => import("@/features/apps/AppsPage"), (m) => m.AppsPage);
 const RemindersPage = page(() => import("@/features/reminders/RemindersPage"), (m) => m.RemindersPage);
 const ReportsPage = page(() => import("@/features/reports/ReportsPage"), (m) => m.ReportsPage);
+const PrintShell = page(() => import("@/features/print/PrintPages"), (m) => m.PrintShell);
+const ReportPrint = page(() => import("@/features/print/PrintPages"), (m) => m.ReportPrint);
+const ReceiptPrint = page(() => import("@/features/print/PrintPages"), (m) => m.ReceiptPrint);
 const SettingsPage = page(() => import("@/features/settings/SettingsPage"), (m) => m.SettingsPage);
 
 const STAGE_PATH: Record<AuthStage, string> = { mfa: "/login/verificar", mfa_setup: "/login/configurar-2fa", ok: "/" };
@@ -63,6 +66,13 @@ export const router = createBrowserRouter([
   { element: <AuthStep stage={null} />, children: [{ path: "/login", element: <LoginPage /> }] },
   { element: <AuthStep stage="mfa" />, children: [{ path: "/login/verificar", element: <MfaVerifyPage /> }] },
   { element: <AuthStep stage="mfa_setup" />, children: [{ path: "/login/configurar-2fa", element: <MfaSetupPage /> }] },
+  {
+    element: lazyEl(<PrintShell />),
+    children: [
+      { path: "/imprimir/reporte", element: <ReportPrint /> },
+      { path: "/imprimir/recibo/:id", element: <ReceiptPrint /> },
+    ],
+  },
   {
     element: <Protected />,
     children: [

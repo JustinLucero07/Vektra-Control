@@ -10,6 +10,7 @@ import { badRequest, notFound } from "../../lib/http";
 import { toCents } from "../../lib/money";
 import { changedFields, paramId } from "../../lib/route";
 import { requireAuth, requireRole } from "../../middleware/auth";
+import { getBusiness } from "../../lib/settings";
 import { parseBody, parseQuery } from "../../middleware/validate";
 import { computeStatus, generateRecurringInvoices, insertInvoice, refreshInvoice, syncOverdue } from "./service";
 
@@ -68,7 +69,7 @@ invoicesRouter.get("/options", async (_req, res) => {
 invoicesRouter.get("/:id", async (req, res) => {
   const id = paramId(req);
   const [row] = await db
-    .select({ invoice: invoices, clientName: clients.name, projectName: projects.name })
+    .select({ invoice: invoices, clientName: clients.name, clientEmail: clients.email, clientPhone: clients.phone, clientWhatsapp: clients.whatsapp, projectName: projects.name })
     .from(invoices)
     .innerJoin(clients, eq(clients.id, invoices.clientId))
     .leftJoin(projects, eq(projects.id, invoices.projectId))
@@ -80,7 +81,7 @@ invoicesRouter.get("/:id", async (req, res) => {
     .leftJoin(users, eq(users.id, payments.createdBy))
     .where(eq(payments.invoiceId, id))
     .orderBy(desc(payments.paidAt), desc(payments.id));
-  res.json({ ...row.invoice, clientName: row.clientName, projectName: row.projectName, payments: pays.map((p) => ({ ...p.payment, userName: p.userName })) });
+  res.json({ ...row.invoice, clientName: row.clientName, clientEmail: row.clientEmail, clientPhone: row.clientPhone, clientWhatsapp: row.clientWhatsapp, projectName: row.projectName, payments: pays.map((p) => ({ ...p.payment, userName: p.userName })) });
 });
 
 invoicesRouter.post("/", adminOnly, async (req, res) => {
@@ -153,6 +154,29 @@ invoicesRouter.delete("/payments/:paymentId", adminOnly, async (req, res) => {
   await refreshInvoice(p.invoiceId);
   await audit(req, { action: "payment.delete", entityType: "invoice", entityId: p.invoiceId, metadata: { amount: p.amount } });
   res.json({ ok: true });
+});
+
+/** Datos para imprimir el recibo de un abono (PDF desde el navegador). */
+invoicesRouter.get("/payments/:paymentId/receipt", async (req, res) => {
+  const pid = paramId(req, "paymentId");
+  const [row] = await db
+    .select({ payment: payments, invoice: invoices, client: clients, projectName: projects.name })
+    .from(payments)
+    .innerJoin(invoices, eq(invoices.id, payments.invoiceId))
+    .innerJoin(clients, eq(clients.id, invoices.clientId))
+    .leftJoin(projects, eq(projects.id, invoices.projectId))
+    .where(eq(payments.id, pid));
+  if (!row) throw notFound("Abono no encontrado");
+  // Número de recibo: año + id del abono (estable y único).
+  const receiptNumber = `R-${row.payment.paidAt.slice(0, 4)}-${String(row.payment.id).padStart(5, "0")}`;
+  res.json({
+    receiptNumber,
+    payment: row.payment,
+    invoice: { number: row.invoice.number, concept: row.invoice.concept, amount: row.invoice.amount, amountPaid: row.invoice.amountPaid, status: row.invoice.status, issueDate: row.invoice.issueDate, dueDate: row.invoice.dueDate },
+    client: { name: row.client.name, company: row.client.company, idType: row.client.idType, idNumber: row.client.idNumber, email: row.client.email, phone: row.client.phone, address: row.client.address, city: row.client.city },
+    projectName: row.projectName,
+    business: await getBusiness(),
+  });
 });
 
 // ── Cobros recurrentes ───────────────────────────────────────────────

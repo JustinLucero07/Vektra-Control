@@ -8,6 +8,7 @@ import { SessionsTab } from "./SessionsTab";
 import { AuditTab } from "./AuditTab";
 import { UsersTab } from "./UsersTab";
 import { BackupTab } from "./BackupTab";
+import { BusinessTab } from "./BusinessTab";
 
 export function SettingsPage() {
   const { user } = useUser();
@@ -17,6 +18,7 @@ export function SettingsPage() {
     { to: "/ajustes/sesiones", label: "Sesiones" },
     ...(user.role === "admin"
       ? [
+          { to: "/ajustes/negocio", label: "Negocio" },
           { to: "/ajustes/usuarios", label: "Usuarios" },
           { to: "/ajustes/auditoria", label: "Auditoría" },
           { to: "/ajustes/respaldo", label: "Respaldo" },
@@ -55,6 +57,7 @@ export function SettingsPage() {
         <Route path="seguridad" element={<SecurityTab />} />
         <Route path="sesiones" element={<SessionsTab />} />
         {user.role === "admin" && <Route path="auditoria" element={<AuditTab />} />}
+        {user.role === "admin" && <Route path="negocio" element={<BusinessTab />} />}
         {user.role === "admin" && <Route path="usuarios" element={<UsersTab />} />}
         {user.role === "admin" && <Route path="respaldo" element={<BackupTab />} />}
         <Route path="*" element={<Navigate to="perfil" replace />} />

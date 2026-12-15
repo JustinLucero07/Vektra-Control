@@ -1,6 +1,9 @@
 import { Router } from "express";
 import { and, desc, eq, ne } from "drizzle-orm";
 import { changePasswordSchema, mfaConfirmSchema, profileSchema } from "@shared/auth";
+import { businessSchema } from "@shared/schemas";
+import { getBusiness, setSetting } from "../../lib/settings";
+import { requireRole } from "../../middleware/auth";
 import { db } from "../../db/client";
 import { loginAttempts, sessions, users } from "../../db/schema";
 import { audit } from "../../lib/audit";
@@ -135,4 +138,16 @@ settingsRouter.get("/login-attempts", async (req, res) => {
       ? await base.orderBy(desc(loginAttempts.createdAt)).limit(50)
       : await base.where(eq(loginAttempts.email, req.user!.email)).orderBy(desc(loginAttempts.createdAt)).limit(50);
   res.json(rows);
+});
+
+// ── Datos del negocio (para PDFs, recibos y meta mensual) ────────────
+settingsRouter.get("/business", async (_req, res) => {
+  res.json(await getBusiness());
+});
+
+settingsRouter.put("/business", requireRole("admin"), async (req, res) => {
+  const input = parseBody(businessSchema, req);
+  await setSetting("business", input);
+  await audit(req, { action: "settings.business.updated" });
+  res.json({ ok: true });
 });

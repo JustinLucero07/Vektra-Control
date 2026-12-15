@@ -195,11 +195,21 @@ export const backupSchema = z
   })
   .refine((v) => v.passphrase === v.confirm, { path: ["confirm"], message: "No coinciden" });
 
-export const reportQuerySchema = z.object({
-  from: dateStr,
-  to: dateStr,
-  clientId: optId,
-  format: z.enum(["json", "csv", "xlsx"]).default("json"),
-});
+export { reportQuerySchema } from "./reports";
 
 export type ClientInput = z.input<typeof clientSchema>;
+
+// ── Datos del negocio (encabezado de PDFs y recibos) y meta mensual ──
+export const businessSchema = z.object({
+  name: reqStr(120, "Nombre obligatorio"),
+  legalName: optStr(150),
+  ruc: optStr(20),
+  email: z.preprocess((v) => (typeof v === "string" && v.trim() === "" ? null : v), emailSchema.nullable().optional()).transform((v) => v ?? null),
+  phone: optStr(30),
+  address: optStr(255),
+  city: optStr(80),
+  website: optStr(190),
+  monthlyGoal: optMoney,
+  paymentInfo: optStr(1000),
+});
+export type Business = z.output<typeof businessSchema>;
