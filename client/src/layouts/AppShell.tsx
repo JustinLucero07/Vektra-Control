@@ -1,12 +1,15 @@
 import { useEffect, useState } from "react";
 import { NavLink, Outlet, useLocation, useNavigate } from "react-router";
-import { Ellipsis, LogOut, X } from "lucide-react";
+import { Ellipsis, LogOut, Search, X } from "lucide-react";
 import { Isotipo, Wordmark } from "@/components/ui/Logo";
 import { useLogout, useUser } from "@/lib/auth";
 import { cn } from "@/lib/cn";
 import { ALL_ITEMS, MOBILE_PRIMARY, NAV_GROUPS, SETTINGS_ITEM, type NavItem } from "@/lib/nav";
 import { useIdleLogout } from "@/lib/useIdleLogout";
 import { ThemeQuickToggle, ThemeToggle } from "@/components/ThemeToggle";
+import { CommandPaletteProvider, isMac, useCommandPalette } from "@/components/CommandPalette";
+import { NotificationsBell } from "@/components/Notifications";
+import { QuickActions } from "@/components/QuickActions";
 
 const visible = (items: NavItem[], role: string) => items.filter((i) => !i.adminOnly || role === "admin");
 
@@ -70,8 +73,12 @@ function Sidebar() {
   const { user } = useUser();
   return (
     <aside className="fixed inset-y-0 left-0 z-30 hidden w-[248px] flex-col border-r border-line bg-surface lg:flex">
-      <div className="flex h-16 items-center px-5">
+      <div className="flex h-16 items-center justify-between pl-5 pr-3">
         <Wordmark className="h-[22px]" />
+        <NotificationsBell />
+      </div>
+      <div className="px-3 pb-1">
+        <SearchButton />
       </div>
       <nav className="flex-1 space-y-6 overflow-y-auto px-3 py-4" aria-label="Principal">
         {NAV_GROUPS.map((g) => {
@@ -98,13 +105,32 @@ function Sidebar() {
   );
 }
 
+function SearchButton() {
+  const { open } = useCommandPalette();
+  return (
+    <button
+      onClick={open}
+      className="flex h-9 w-full items-center gap-2.5 rounded-lg border border-line bg-surface-2/60 px-3 text-[13px] text-subtle transition-colors hover:border-line-strong hover:text-muted"
+    >
+      <Search className="size-4" />
+      <span className="flex-1 text-left">Buscar…</span>
+      <kbd className="rounded border border-line bg-surface px-1.5 text-[10.5px] font-medium">{isMac ? "⌘K" : "Ctrl K"}</kbd>
+    </button>
+  );
+}
+
 function MobileTopBar() {
+  const { open } = useCommandPalette();
   const { pathname } = useLocation();
   const current = ALL_ITEMS.find((i) => (i.to === "/" ? pathname === "/" : pathname.startsWith(i.to)));
   return (
     <header className="sticky top-0 z-30 flex h-14 items-center gap-3 border-b border-line bg-bg/85 px-4 pt-[env(safe-area-inset-top)] backdrop-blur-xl lg:hidden">
       <Isotipo className="h-6" />
       <span className="flex-1 truncate text-[15px] font-semibold tracking-tight">{current?.label ?? "Vektra Control"}</span>
+      <button onClick={open} className="grid size-9 place-items-center rounded-lg text-subtle hover:bg-surface-2 hover:text-fg" aria-label="Buscar">
+        <Search className="size-[18px]" />
+      </button>
+      <NotificationsBell align="end" />
       <ThemeQuickToggle />
     </header>
   );
@@ -180,17 +206,23 @@ function MobileTabBar() {
 
 export function AppShell() {
   useIdleLogout();
+  const { pathname } = useLocation();
+  // Transición suave al cambiar de sección (no al cambiar filtros dentro de la misma).
+  const section = pathname.split("/")[1] ?? "";
   return (
-    <div className="min-h-dvh bg-bg">
-      <Sidebar />
-      <MobileTopBar />
-      <main className="pb-[calc(76px+env(safe-area-inset-bottom))] lg:pb-0 lg:pl-[248px]">
-        <div className="mx-auto w-full max-w-[1200px] px-4 py-6 sm:px-6 lg:px-10 lg:py-10">
-          <Outlet />
-        </div>
-      </main>
-      <MobileTabBar />
-    </div>
+    <CommandPaletteProvider>
+      <div className="min-h-dvh bg-bg">
+        <Sidebar />
+        <MobileTopBar />
+        <main className="overflow-x-clip pb-[calc(84px+env(safe-area-inset-bottom))] lg:pb-0 lg:pl-[248px]">
+          <div key={section} className="mx-auto w-full max-w-[1240px] animate-fade-in px-4 py-6 sm:px-6 lg:px-10 lg:py-10">
+            <Outlet />
+          </div>
+        </main>
+        <MobileTabBar />
+        <QuickActions />
+      </div>
+    </CommandPaletteProvider>
   );
 }
 

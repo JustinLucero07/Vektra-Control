@@ -1,6 +1,9 @@
 import { useState } from "react";
 import { useQuery, useQueryClient } from "@tanstack/react-query";
-import { Ban, Pencil, RotateCcw, Trash2, X } from "lucide-react";
+import { Ban, Copy, FileText, Mail, MessageCircle, Pencil, RotateCcw, Send, Trash2, X } from "lucide-react";
+import { useQuery as useBusinessQuery } from "@tanstack/react-query";
+import type { Business } from "@shared/schemas";
+import { Popover, MenuItem } from "@/components/ui/Popover";
 import { toast } from "sonner";
 import { PAYMENT_METHODS } from "@shared/enums";
 import { invoiceSchema, paymentSchema } from "@shared/schemas";
@@ -21,6 +24,7 @@ export interface Invoice {
   id: number; number: string; clientId: number; clientName: string; projectId: number | null; projectName: string | null;
   concept: string; amount: string; amountPaid: string; currency: string; issueDate: string; dueDate: string; status: string;
   recurringChargeId: number | null; period: string | null; notes: string | null;
+  clientEmail?: string | null; clientPhone?: string | null; clientWhatsapp?: string | null;
 }
 interface Payment { id: number; amount: string; paidAt: string; method: keyof typeof PAYMENT_METHODS.names; reference: string | null; notes: string | null; userName: string | null }
 
@@ -135,6 +139,15 @@ export function InvoiceDetail({ id, onClose }: { id: number; onClose: () => void
                         {formatDate(p.paidAt)} · {PAYMENT_METHODS.names[p.method]}{p.reference ? ` · ${p.reference}` : ""}{p.userName ? ` · ${p.userName}` : ""}
                       </p>
                     </div>
+                    <a
+                      href={`/imprimir/recibo/${p.id}`}
+                      target="_blank"
+                      rel="noopener"
+                      className="inline-flex h-7 items-center gap-1 rounded-md px-2 text-[12px] font-medium text-sky hover:bg-surface-3"
+                      title="Recibo en PDF"
+                    >
+                      <FileText className="size-3.5" /> Recibo
+                    </a>
                     {isAdmin && (
                       <button
                         onClick={async () => (await confirm({ title: "¿Eliminar este abono?", danger: true, confirmLabel: "Eliminar" })) && run(() => api(`/invoices/payments/${p.id}`, { method: "DELETE" }), "Abono eliminado")}
@@ -152,13 +165,14 @@ export function InvoiceDetail({ id, onClose }: { id: number; onClose: () => void
 
           {remaining > 0 && inv.status !== "anulado" && <PaymentForm invoiceId={inv.id} remaining={remaining} onDone={refresh} />}
 
-          {isAdmin && (
+          {(isAdmin || remaining > 0) && (
             <div className="flex flex-wrap gap-2 border-t border-line pt-4">
-              <Button variant="secondary" size="sm" icon={<Pencil className="size-3.5" />} onClick={() => setEditing(true)}>Editar</Button>
-              <Button variant="secondary" size="sm" icon={inv.status === "anulado" ? <RotateCcw className="size-3.5" /> : <Ban className="size-3.5" />} onClick={() => run(() => api(`/invoices/${inv.id}/cancel`, { method: "POST", body: {} }), inv.status === "anulado" ? "Cobro reactivado" : "Cobro anulado")}>
+              {remaining > 0 && inv.status !== "anulado" && <PaymentReminder inv={inv} remaining={remaining} />}
+              {isAdmin && <Button variant="secondary" size="sm" icon={<Pencil className="size-3.5" />} onClick={() => setEditing(true)}>Editar</Button>}
+              {isAdmin && <Button variant="secondary" size="sm" icon={inv.status === "anulado" ? <RotateCcw className="size-3.5" /> : <Ban className="size-3.5" />} onClick={() => run(() => api(`/invoices/${inv.id}/cancel`, { method: "POST", body: {} }), inv.status === "anulado" ? "Cobro reactivado" : "Cobro anulado")}>
                 {inv.status === "anulado" ? "Reactivar" : "Anular"}
-              </Button>
-              {Number(inv.amountPaid) === 0 && (
+              </Button>}
+              {isAdmin && Number(inv.amountPaid) === 0 && (
                 <Button
                   variant="ghost"
                   size="sm"
@@ -206,3 +220,47 @@ function PaymentForm({ invoiceId, remaining, onDone }: { invoiceId: number; rema
   );
 }
 
+
+/** Mensaje de recordatorio de pago listo para WhatsApp, correo o copiar. */
+function PaymentReminder({ inv, remaining }: { inv: Invoice; remaining: number }) {
+  const { data: business } = useBusinessQuery({ queryKey: ["business"], queryFn: () => api<Business>("/settings/business"), staleTime: 300_000 });
+  const firstName = inv.clientName.split(" ")[0];
+  const overdue = inv.status === "vencido";
+  const message = [
+    `Hola ${firstName}, te saluda ${business?.name ?? "VektraSystems"}.`,
+    overdue
+      ? `Te recordamos que el cobro ${inv.number} (${inv.concept}) venció el ${formatDate(inv.dueDate)} y tiene un saldo pendiente de ${formatUSD(remaining)}.`
+      : `Te recordamos que el cobro ${inv.number} (${inv.concept}) por ${formatUSD(remaining)} vence el ${formatDate(inv.dueDate)}.`,
+    business?.paymentInfo ? `\nDatos para el pago:\n${business.paymentInfo}` : "",
+    "\nCuando realices el pago, por favor envíanos el comprobante. ¡Gracias!",
+  ].filter(Boolean).join("\n");
+  const phone = (inv.clientWhatsapp ?? inv.clientPhone ?? "").replace(/\D/g, "").replace(/^0/, "593");
+  const subject = `${overdue ? "Pago vencido" : "Recordatorio de pago"} · ${inv.number}`;
+
+  return (
+    <Popover
+      className="w-[250px]"
+      trigger={({ toggle }) => <Button variant="secondary" size="sm" icon={<Send className="size-3.5" />} onClick={toggle}>Recordar pago</Button>}
+    >
+      {(close) => (
+        <div>
+          {phone ? (
+            <MenuItem icon={<MessageCircle className="size-4 text-success" />} onClick={() => { window.open(`https://wa.me/${phone}?text=${encodeURIComponent(message)}`, "_blank", "noopener"); close(); }}>
+              Enviar por WhatsApp
+            </MenuItem>
+          ) : (
+            <p className="px-2.5 py-2 text-[12px] text-subtle">Agrega un teléfono al cliente para usar WhatsApp.</p>
+          )}
+          {inv.clientEmail && (
+            <MenuItem icon={<Mail className="size-4 text-sky" />} onClick={() => { window.location.href = `mailto:${inv.clientEmail}?subject=${encodeURIComponent(subject)}&body=${encodeURIComponent(message)}`; close(); }}>
+              Enviar por correo
+            </MenuItem>
+          )}
+          <MenuItem icon={<Copy className="size-4" />} onClick={async () => { await navigator.clipboard.writeText(message); toast.success("Mensaje copiado"); close(); }}>
+            Copiar mensaje
+          </MenuItem>
+        </div>
+      )}
+    </Popover>
+  );
+}

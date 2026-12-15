@@ -2,15 +2,47 @@ import type { LucideIcon } from "lucide-react";
 import type { ReactNode } from "react";
 import { cn } from "@/lib/cn";
 
+/** Partículas en forma de "V" (como el isotipo) con el ícono del módulo al centro. */
+function BrandIllustration({ icon: Icon }: { icon: LucideIcon }) {
+  // Rejilla de puntos que dibuja una V; el tamaño crece hacia el centro, como en el logo.
+  const dots: { x: number; y: number; r: number; o: number }[] = [];
+  for (let row = 0; row < 6; row++) {
+    for (let col = 0; col < 9; col++) {
+      const x = 14 + col * 17 + (row % 2) * 8;
+      const y = 12 + row * 15;
+      const vDist = Math.abs(Math.abs(x - 84) * 0.62 - (y - 4)); // distancia a los brazos de la V
+      if (vDist > 26) continue;
+      dots.push({ x, y, r: 1.4 + (1 - vDist / 26) * 2.6, o: 0.25 + (1 - vDist / 26) * 0.75 });
+    }
+  }
+  return (
+    <div className="relative h-[104px] w-[168px]">
+      <svg viewBox="0 0 168 104" className="absolute inset-0 size-full" aria-hidden>
+        <defs>
+          <linearGradient id="vk-empty" x1="0" y1="0" x2="1" y2="1">
+            <stop offset="0%" stopColor="var(--color-cyan)" />
+            <stop offset="55%" stopColor="var(--color-sky)" />
+            <stop offset="100%" stopColor="var(--color-blue)" />
+          </linearGradient>
+        </defs>
+        {dots.map((d, i) => (
+          <circle key={i} cx={d.x} cy={d.y} r={d.r} fill="url(#vk-empty)" opacity={d.o * 0.55} />
+        ))}
+      </svg>
+      <div className="absolute left-1/2 top-1/2 grid size-12 -translate-x-1/2 -translate-y-1/2 place-items-center rounded-2xl border border-line bg-surface text-sky shadow-lg shadow-black/10">
+        <Icon className="size-5" strokeWidth={1.8} />
+      </div>
+    </div>
+  );
+}
+
 export function EmptyState({ icon: Icon, title, description, action, className }: {
   icon: LucideIcon; title: string; description?: string; action?: ReactNode; className?: string;
 }) {
   return (
-    <div className={cn("flex flex-col items-center rounded-2xl border border-dashed border-line-strong px-6 py-14 text-center", className)}>
-      <div className="grid size-11 place-items-center rounded-xl border border-line bg-surface text-subtle">
-        <Icon className="size-5" strokeWidth={1.8} />
-      </div>
-      <h3 className="mt-4 text-[14.5px] font-semibold">{title}</h3>
+    <div className={cn("flex flex-col items-center rounded-2xl border border-dashed border-line-strong px-6 py-12 text-center animate-fade-in", className)}>
+      <BrandIllustration icon={Icon} />
+      <h3 className="mt-3 text-[15px] font-semibold">{title}</h3>
       {description && <p className="mt-1 max-w-sm text-[13px] text-muted">{description}</p>}
       {action && <div className="mt-5">{action}</div>}
     </div>

@@ -320,7 +320,7 @@ export function DashboardPage() {
 
       <div className="grid grid-flow-row-dense gap-6 xl:grid-cols-3">
         {visibleWidgets.map((w) => (
-          <div key={w.id} className={cn(w.wide && "xl:col-span-2")}>{widget(w.id)}</div>
+          <div key={w.id} className={cn("min-w-0", w.wide && "xl:col-span-2")}>{widget(w.id)}</div>
         ))}
       </div>
 

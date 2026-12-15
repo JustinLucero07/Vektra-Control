@@ -91,11 +91,11 @@ export function RemindersPage() {
   );
 }
 
-export function ReminderRow({ item: i, onDone, compact }: { item: ReminderItem; onDone?: () => void; compact?: boolean }) {
+export function ReminderRow({ item: i, onDone, compact, highlight }: { item: ReminderItem; onDone?: () => void; compact?: boolean; highlight?: boolean }) {
   const Icon = REMINDER_ICONS[i.type];
   const tone = i.daysLeft < 0 ? "text-danger bg-danger/10" : i.daysLeft <= 7 ? "text-warning bg-warning/10" : "text-sky bg-sky/10";
   return (
-    <li className={cn("flex items-center gap-3", compact ? "px-4 py-3" : "px-4 py-3.5 sm:px-5")}>
+    <li className={cn("flex items-center gap-3", compact ? "px-4 py-3" : "px-4 py-3.5 sm:px-5", highlight && "bg-sky/[0.05]")}>
       <div className={cn("grid size-9 shrink-0 place-items-center rounded-xl", tone)}>
         <Icon className="size-4" strokeWidth={1.8} />
       </div>

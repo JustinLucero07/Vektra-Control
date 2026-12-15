@@ -23,6 +23,7 @@ import { reportsRouter } from "./modules/reports/routes";
 import { backupRouter } from "./modules/backup/routes";
 import { usersRouter } from "./modules/users/routes";
 import { cronRouter } from "./modules/cron/routes";
+import { searchRouter } from "./modules/search/routes";
 
 export function createApp() {
   const app = express();
@@ -69,6 +70,7 @@ export function createApp() {
   api.use("/reports", reportsRouter);
   api.use("/backup", backupRouter);
   api.use("/users", usersRouter);
+  api.use("/search", searchRouter);
 
   api.use(notFoundApi);
   app.use("/api", api);

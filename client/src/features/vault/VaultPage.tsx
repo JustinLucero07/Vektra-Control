@@ -36,8 +36,9 @@ const REVEAL_SECONDS = 30;
 export function VaultPage() {
   const { user } = useUser();
   const isAdmin = user.role === "admin";
-  const [q, setQ] = useState("");
-  const [debounced, setDebounced] = useState("");
+  const [urlQ] = useSearchParams();
+  const [q, setQ] = useState(urlQ.get("q") ?? "");
+  const [debounced, setDebounced] = useState(urlQ.get("q") ?? "");
   const [type, setType] = useState("");
   const [urlParams] = useSearchParams();
   const [clientId, setClientId] = useState(urlParams.get("clientId") ?? "");
