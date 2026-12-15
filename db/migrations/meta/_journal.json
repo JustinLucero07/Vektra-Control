@@ -8,6 +8,27 @@
       "when": 1797267755463,
       "tag": "0000_auth",
       "breakpoints": true
+    },
+    {
+      "idx": 1,
+      "version": "5",
+      "when": 1797268832478,
+      "tag": "0001_clientes_proyectos_boveda",
+      "breakpoints": true
+    },
+    {
+      "idx": 2,
+      "version": "5",
+      "when": 1797269030465,
+      "tag": "0002_cobros_gastos_apps",
+      "breakpoints": true
+    },
+    {
+      "idx": 3,
+      "version": "5",
+      "when": 1797294904582,
+      "tag": "0003_recordatorios",
+      "breakpoints": true
     }
   ]
 }

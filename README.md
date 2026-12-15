@@ -3,69 +3,65 @@
 </p>
 
 <h3 align="center">Vektra Control</h3>
-<p align="center">Panel de administración privado de VektraSystems: clientes, proyectos, bóveda de accesos, cobros, gastos y reportes.</p>
+<p align="center">Panel de administración privado de VektraSystems: clientes, proyectos, bóveda de accesos, cobros, gastos, apps, recordatorios y reportes.</p>
 
 ---
 
-> ⚠️ **ADVERTENCIA IMPORTANTE — `VAULT_KEY`**
+> ⚠️ **ADVERTENCIA IMPORTANTE: `VAULT_KEY`**
 >
-> Todas las contraseñas y notas de la bóveda (y el secreto de tu 2FA) se cifran con la variable `VAULT_KEY`.
-> **Si pierdes esa clave, las credenciales guardadas NO se pueden recuperar de ninguna forma**, ni siquiera con un respaldo de la base de datos.
-> Guarda una copia de `VAULT_KEY` en tu gestor de contraseñas personal (fuera del servidor y fuera de GitHub) apenas la generes.
+> Las contraseñas y notas de la bóveda (y el secreto de tu 2FA) se cifran con la variable `VAULT_KEY`.
+> **Si pierdes esa clave, las credenciales guardadas NO se pueden recuperar**, ni siquiera con un respaldo de MySQL.
+> Guarda una copia de `VAULT_KEY` en tu gestor de contraseñas personal, fuera del servidor y fuera de GitHub, apenas la generes.
+> La única excepción es el respaldo cifrado de **Ajustes → Respaldo** con la opción «Incluir contraseñas»: ese archivo sí sirve sin `VAULT_KEY`.
 
 ---
 
 ## Índice
 
-1. [Qué incluye](#qué-incluye)
-2. [Requisitos](#requisitos)
-3. [Desarrollo local](#desarrollo-local)
-4. [Subir a GitHub](#subir-a-github)
-5. [Desplegar en Hostinger](#desplegar-en-hostinger)
-6. [Migraciones y primer administrador](#migraciones-y-primer-administrador)
+1. [Módulos](#módulos)
+2. [Desarrollo local](#desarrollo-local)
+3. [Despliegue en Hostinger, paso a paso](#despliegue-en-hostinger-paso-a-paso)
+4. [Tablas de la base de datos (SQL)](#tablas-de-la-base-de-datos-sql)
+5. [Primer administrador](#primer-administrador)
+6. [Cron: cobros recurrentes y avisos por correo](#cron-cobros-recurrentes-y-avisos-por-correo)
 7. [Respaldos](#respaldos)
 8. [Seguridad](#seguridad)
-9. [Comandos](#comandos)
-10. [Estructura del proyecto](#estructura-del-proyecto)
-11. [Estado por fases](#estado-por-fases)
+9. [Roles: administrador y asistente](#roles-administrador-y-asistente)
+10. [Comandos](#comandos)
+11. [Estructura del proyecto](#estructura-del-proyecto)
 
 ---
 
-## Qué incluye
+## Módulos
 
-- **Backend:** Node.js 20+, Express 5, MySQL con Drizzle ORM y migraciones versionadas.
-- **Frontend:** React 19, Vite, TailwindCSS 4. Está en español, en modo oscuro y se adapta al celular (se puede instalar como app desde el navegador).
-- **Un solo proyecto y un solo proceso:** Express sirve la API y la interfaz compilada. No usa Redis, Docker ni workers, y no necesita binarios nativos para funcionar.
-- **Seguridad:**
-  - Contraseñas con bcrypt (cost 12) y 2FA TOTP obligatorio, con códigos de respaldo.
-  - Sesiones en MySQL con cookie `httpOnly`, `secure` y `sameSite=strict`, que se cierran por inactividad.
-  - Protección CSRF, helmet con una CSP estricta, rate limiting y bloqueo tras 5 intentos fallidos.
-  - Bóveda cifrada con AES-256-GCM.
-  - Auditoría de cada acción y `noindex` en todo el panel.
-
-## Requisitos
-
-- Node.js **20.12 o superior** (en Hostinger elige 20 o 22).
-- MySQL 8 o MariaDB 10.6+ (la de Hostinger sirve).
-- Una app autenticadora en tu celular: Google Authenticator, Authy, 1Password, etc.
+| Módulo | Qué hace |
+|---|---|
+| **Dashboard** | Ingresos del mes y del año, monto por cobrar y vencido, gastos y utilidad, gráfica de 12 meses, renovaciones de los próximos 30 días y cobros pendientes |
+| **Clientes** | Contacto, empresa, RUC o cédula, notas y una ficha con el historial de proyectos, cobros, pagos, licencias y accesos |
+| **Proyectos** | Tipo, tecnología, estado, dominio, hosting, fechas de renovación (dominio, hosting y SSL), precio y plan de mantenimiento mensual |
+| **Bóveda** | Accesos cifrados con AES-256-GCM. Búsqueda rápida, etiquetas, revelar o copiar con reconfirmación y auditoría, y ocultado automático a los 30 s |
+| **Apps y licencias** | Tus productos: versión, precio, demo y repositorio. Licencias vendidas con clave `VK-XXXX-…`, estado y vencimiento |
+| **Cobros y pagos** | Numeración `VK-2026-0001`, abonos parciales y estado automático (pendiente, parcial, pagado, vencido o anulado). Los mantenimientos generan un cobro cada mes sin duplicarse |
+| **Gastos** | Por categoría, con gastos recurrentes mensuales o anuales que se registran solos |
+| **Recordatorios** | Vencimientos de dominios, hosting, SSL, licencias, cobros y pagos, más recordatorios manuales. Aviso opcional por correo |
+| **Reportes** | Ingresos, cobros, gastos y resumen por cliente, filtrados por fechas y cliente. Se exportan a **Excel (.xlsx)** o **CSV** |
+| **Ajustes** | Perfil, contraseña, 2FA, sesiones, usuarios, auditoría y respaldo cifrado |
 
 ## Desarrollo local
 
 ```bash
-# 1. Instalar dependencias
 npm install
 
-# 2. Base de datos local (si no tienes MySQL instalado, con Docker):
+# MySQL local con Docker (o usa uno que ya tengas instalado)
 docker run -d --name vektra-mysql -p 3307:3306 \
   -e MYSQL_ROOT_PASSWORD=rootdev -e MYSQL_DATABASE=vektra_control \
   -e MYSQL_USER=vektra -e MYSQL_PASSWORD=vektradev mysql:8.0
 
-# 3. Variables de entorno
 cp .env.example .env
-npm run gen:keys        # genera SESSION_SECRET, VAULT_KEY y CRON_TOKEN → pégalos en .env
+npm run gen:keys          # copia SESSION_SECRET, VAULT_KEY y CRON_TOKEN al .env
 ```
 
-En `.env` para desarrollo usa:
+Valores de `.env` para desarrollo:
 
 ```ini
 NODE_ENV=development
@@ -78,165 +74,239 @@ DB_NAME=vektra_control
 ```
 
 ```bash
-# 4. Crear tablas y tu usuario
-npm run db:migrate
-npm run create-admin
-
-# 5. Arrancar (API en :3000 + interfaz con recarga en vivo en :5173)
-npm run dev
+npm run db:migrate        # crea las tablas
+npm run create-admin      # crea tu usuario
+npm run db:seed           # (opcional) datos de ejemplo; no corre en producción
+npm run dev               # http://localhost:5173
 ```
 
-Abre **http://localhost:5173**, inicia sesión y escanea el QR con tu app autenticadora.
+## Despliegue en Hostinger, paso a paso
 
-> En el primer inicio de sesión el panel te obliga a configurar el 2FA. Guarda los 10 códigos de respaldo que te muestra, porque no se vuelven a mostrar.
+> Los nombres de los menús de hPanel pueden variar un poco según la versión.
 
-## Subir a GitHub
+### Paso 1. Crear la base de datos y anotar las credenciales
 
-1. Crea un repositorio **privado** en GitHub (por ejemplo `vektra-control`).
-2. Revisa que `.env` **no** se vaya a subir. Ya está en `.gitignore`, y puedes confirmarlo con `git status`.
-3. Sube el código:
+1. Entra a **hPanel → Sitios web → (vektrasystems.com) → Bases de datos → Bases de datos MySQL**.
+2. En «Crear nueva base de datos MySQL y usuario» completa:
+   - **Nombre de la base de datos:** `vektra` (Hostinger le agrega un prefijo, por ejemplo `u123456789_vektra`).
+   - **Usuario:** `vektra` (quedará como `u123456789_vektra`).
+   - **Contraseña:** una fuerte. Usa el generador y guárdala en tu gestor de contraseñas.
+3. Pulsa **Crear**. En la lista de abajo verás el nombre completo de la base y del usuario, **con el prefijo**.
+
+Estos datos van a las variables de entorno así:
+
+| Variable | Valor | Ejemplo |
+|---|---|---|
+| `DB_HOST` | `localhost` (la app y la BD están en el mismo hosting) | `localhost` |
+| `DB_PORT` | `3306` | `3306` |
+| `DB_NAME` | nombre completo **con prefijo** | `u123456789_vektra` |
+| `DB_USER` | usuario completo **con prefijo** | `u123456789_vektra` |
+| `DB_PASSWORD` | la contraseña del punto 2 | `••••••••` |
+
+> Si la app no conecta con `localhost`, usa el «Host» que muestra hPanel en esa misma sección (algo como `srv1234.hstgr.io` o una IP).
+
+### Paso 2. Subir el código a GitHub
+
+1. Crea un repositorio **privado** en GitHub, por ejemplo `vektra-control`.
+2. En tu computadora, dentro del proyecto:
 
 ```bash
-git remote add origin git@github.com:TU_USUARIO/vektra-control.git
+git remote add origin https://github.com/TU_USUARIO/vektra-control.git
 git push -u origin main
 ```
 
-Cada `git push` a `main` desplegará automáticamente en Hostinger una vez que lo conectes (siguiente sección).
+`.env` nunca se sube porque está en `.gitignore`. Antes del primer push revisa `git status` para confirmarlo.
 
-## Desplegar en Hostinger
+### Paso 3. Crear la app web y el subdominio `panel.vektrasystems.com`
 
-> Los nombres de los menús pueden variar un poco según la versión de hPanel.
+**Opción recomendada: crear el subdominio desde la propia app web.**
 
-### 1. Crear la base de datos
+1. hPanel → **Sitios web → Agregar sitio web → App web Node.js**.
+2. Elige **Importar repositorio de Git** o **Conectar con GitHub**, autoriza a Hostinger y selecciona el repositorio `vektra-control` y la rama `main`.
+3. Cuando te pida el dominio, elige **usar un subdominio** de `vektrasystems.com` y escribe `panel`.
 
-1. hPanel → **Bases de datos → Bases de datos MySQL**.
-2. Crea una base de datos y un usuario con una contraseña fuerte. Anota el **nombre de la base**, el **usuario**, la **contraseña** y el **host** (normalmente `localhost`).
+**Si la app web solo te deja elegir dominios que ya existen,** crea primero el subdominio con el diálogo «Agregar subdominio» de hPanel (Dominios → Subdominios):
 
-### 2. Crear la app web
+- **Subdominio:** `panel` (queda como `panel.vektrasystems.com`).
+- **Carpeta:** deja la que propone (`/public_html/panel`). La app Node.js no la usa, así que da igual.
+- Pulsa **Agregar subdominio** y vuelve al punto 1 para elegirlo en la app web.
 
-1. hPanel → **Sitios web → Agregar sitio web → App web (Node.js)**.
-2. Elige **Importar repositorio de Git / Conectar con GitHub**, autoriza a Hostinger y selecciona tu repositorio y la rama `main`.
-3. **Dominio:** elige o crea el subdominio `panel.vektrasystems.com`.
+> No subas archivos a esa carpeta a mano: todo el tráfico de `panel.vektrasystems.com` lo atiende la app Node.js.
+
 4. **Configuración de compilación:**
 
    | Campo | Valor |
    |---|---|
-   | Versión de Node.js | 20.x o 22.x |
+   | Versión de Node.js | **20.x** o **22.x** |
    | Comando de instalación | `npm install` |
    | Comando de compilación | `npm run build` |
    | Comando de inicio | `npm start` |
    | Archivo de entrada (si lo pide) | `dist/server/index.js` |
-   | Directorio de salida (si lo pide) | `dist` |
 
-5. **Variables de entorno:** agrega todas las de `.env.example` con tus valores reales:
+### Paso 4. Variables de entorno
 
-   | Variable | Valor en producción |
-   |---|---|
-   | `NODE_ENV` | `production` |
-   | `APP_URL` | `https://panel.vektrasystems.com` |
-   | `DB_HOST`, `DB_PORT`, `DB_USER`, `DB_PASSWORD`, `DB_NAME` | los del paso 1 |
-   | `SESSION_SECRET`, `VAULT_KEY`, `CRON_TOKEN` | generados con `npm run gen:keys` en tu PC |
-   | `TRUST_PROXY` | `1` |
-   | `AUTO_MIGRATE` | `true` |
-   | `SMTP_*`, `ALERT_EMAIL` | opcional (avisos por correo) |
+En la configuración de la app web, en **Variables de entorno**, agrega todas las variables siguientes. Copia `SESSION_SECRET`, `VAULT_KEY` y `CRON_TOKEN` desde la salida de `npm run gen:keys` en tu computadora.
 
-   No definas `PORT`: Hostinger lo asigna solo y la app lo lee de `process.env.PORT`.
-
-6. Pulsa **Desplegar**. Cuando termine, activa el **SSL** del subdominio (hPanel → Seguridad → SSL) si no se activó solo.
-
-### 3. Verificar
-
-- `https://panel.vektrasystems.com/api/health` debe responder `{"ok":true}`.
-- `https://panel.vektrasystems.com/robots.txt` debe mostrar `Disallow: /`.
-
-### Auto-deploy
-
-Hostinger vuelve a compilar y reiniciar la app con cada `git push` a `main`. Las migraciones nuevas se aplican solas al arrancar (`AUTO_MIGRATE=true`).
-
-## Migraciones y primer administrador
-
-### Migraciones
-
-Con `AUTO_MIGRATE=true` (el valor recomendado) la app aplica las migraciones pendientes cada vez que arranca, así que no tienes que hacer nada.
-
-Para correrlas a mano, por SSH (hPanel → Avanzado → Acceso SSH), entra a la carpeta de la app y ejecuta:
-
-```bash
-npm run db:migrate
+```ini
+NODE_ENV=production
+APP_URL=https://panel.vektrasystems.com
+APP_TIMEZONE=America/Guayaquil
+DB_HOST=localhost
+DB_PORT=3306
+DB_USER=u123456789_vektra
+DB_PASSWORD=tu-contraseña-de-mysql
+DB_NAME=u123456789_vektra
+DB_SSL=false
+DB_CONNECTION_LIMIT=5
+SESSION_SECRET=...
+VAULT_KEY=...
+CRON_TOKEN=...
+SESSION_IDLE_MINUTES=30
+SESSION_MAX_HOURS=12
+TRUST_PROXY=1
+AUTO_MIGRATE=true
+# Opcional: avisos por correo (ver más abajo)
+SMTP_HOST=smtp.hostinger.com
+SMTP_PORT=465
+SMTP_SECURE=true
+SMTP_USER=panel@vektrasystems.com
+SMTP_PASSWORD=...
+SMTP_FROM=Vektra Control <panel@vektrasystems.com>
+ALERT_EMAIL=tu-correo@gmail.com
 ```
 
-Los archivos SQL de cada versión están en `db/migrations/` y se aplican en orden. Nunca se modifican una vez publicados.
+No definas `PORT`: Hostinger lo asigna solo.
 
-### Crear el primer administrador
+### Paso 5. Desplegar y verificar
 
-**Opción A, por SSH (recomendada):**
+1. Pulsa **Desplegar**. Al arrancar, la app **crea todas las tablas sola** (`AUTO_MIGRATE=true`).
+2. Activa el **SSL** del subdominio en hPanel → Seguridad → SSL, si no se activó automáticamente.
+3. Comprueba:
+   - `https://panel.vektrasystems.com/api/health` debe responder `{"ok":true}`.
+   - `https://panel.vektrasystems.com/robots.txt` debe mostrar `Disallow: /`.
+4. Crea tu usuario ([Primer administrador](#primer-administrador)) e inicia sesión. El panel te pedirá configurar Google Authenticator.
+
+Desde ese momento, cada `git push` a `main` vuelve a desplegar la app automáticamente.
+
+## Tablas de la base de datos (SQL)
+
+**No hace falta crear las tablas a mano:** la app las crea al arrancar.
+
+Si aun así prefieres crearlas tú, el archivo **[`db/vektra-control-completo.sql`](db/vektra-control-completo.sql)** contiene el SQL de **todas** las tablas en un solo archivo, junto con las categorías iniciales de gastos y el registro de migraciones (para que la app sepa que ya existen). Está probado en MySQL 8 y en MariaDB 11.
+
+Para importarlo:
+
+1. hPanel → Bases de datos → **phpMyAdmin** → entra a tu base `u123456789_vektra`.
+2. Pestaña **Importar** → selecciona `db/vektra-control-completo.sql` → **Continuar**.
+   - También puedes abrir el archivo, copiar todo su contenido y pegarlo en la pestaña **SQL**.
+3. Deberías ver **22 tablas**: 21 de la app más `__migrations`.
+
+| Grupo | Tablas |
+|---|---|
+| Seguridad | `users`, `backup_codes`, `sessions`, `login_attempts`, `audit_logs`, `settings` |
+| Clientes y bóveda | `clients`, `projects`, `vault_entries`, `tags`, `vault_entry_tags` |
+| Finanzas y apps | `invoices`, `payments`, `recurring_charges`, `expenses`, `expense_categories`, `apps`, `licenses` |
+| Recordatorios | `reminders`, `reminder_dismissals`, `notification_log` |
+
+Si cambias el esquema en el futuro, regenera el archivo con `npm run db:generate` seguido de `npm run db:sql`.
+
+## Primer administrador
+
+**Opción A, por SSH:** hPanel → Avanzado → Acceso SSH. Luego:
 
 ```bash
-cd ~/ruta/de/la/app      # hPanel te muestra la ruta de la app
+cd ~/ruta/de/la/app     # hPanel muestra la ruta de la app
 npm run create-admin
-```
-
-El script pide tu correo, tu nombre y la contraseña (mínimo 12 caracteres, con letras y números). La contraseña no se muestra en pantalla.
-
-Para crear un usuario **asistente** con permisos limitados:
-
-```bash
-npm run create-admin -- --role assistant
 ```
 
 **Opción B, sin SSH:**
 
-1. Agrega las variables `BOOTSTRAP_ADMIN_EMAIL` y `BOOTSTRAP_ADMIN_PASSWORD` en Hostinger y reinicia la app. El admin se crea **solo si todavía no existe ningún usuario**.
+1. Agrega `BOOTSTRAP_ADMIN_EMAIL` y `BOOTSTRAP_ADMIN_PASSWORD` en las variables de entorno (contraseña de mínimo 12 caracteres, con letras y números) y redespliega o reinicia la app. El admin se crea **solo si no hay ningún usuario**.
 2. Inicia sesión y configura el 2FA.
 3. **Borra esas dos variables** y reinicia la app.
 
+Para agregar un asistente, entra a **Ajustes → Usuarios** dentro del panel.
+
+## Cron: cobros recurrentes y avisos por correo
+
+La app ejecuta sus tareas programadas al arrancar y cada 6 horas mientras está encendida:
+
+- generar los cobros de mantenimiento y los gastos recurrentes,
+- marcar cobros vencidos y licencias expiradas,
+- enviar avisos por correo,
+- limpiar sesiones.
+
+Para que corran aunque la app haya estado dormida, crea también un cron en hPanel:
+
+1. hPanel → **Avanzado → Cron Jobs** → tipo **Personalizado**.
+2. Comando (reemplaza `TU_CRON_TOKEN`):
+
+   ```bash
+   curl -fsS -X POST -H "Authorization: Bearer TU_CRON_TOKEN" https://panel.vektrasystems.com/api/cron/run > /dev/null
+   ```
+
+3. Frecuencia: **una vez al día**, por ejemplo a las 07:00. Las tareas no duplican nada aunque corran varias veces.
+
+**Avisos por correo:** con las variables `SMTP_*` y `ALERT_EMAIL` configuradas, recibes un solo correo de resumen cuando algo cruza los 30 días, 7 días o 1 día antes de vencer, o cuando ya venció. Cada aviso se envía una sola vez.
+
+Para la cuenta de correo, usa una de Hostinger (hPanel → Correos → crear `panel@vektrasystems.com`) con `smtp.hostinger.com`, puerto `465` y SSL.
+
 ## Respaldos
 
-Tienes tres capas, de la más fácil a la más completa:
+1. **Automáticos de Hostinger:** hPanel → Archivos → Copias de seguridad (incluyen MySQL).
+2. **De MySQL:** phpMyAdmin → Exportar, o por SSH: `mysqldump -u USUARIO -p BASE > vektra-$(date +%F).sql`.
+3. **Respaldo cifrado del panel:** Ajustes → Respaldo.
+   - Descarga un JSON con todas las tablas, cifrado con AES-256-GCM y una frase de paso que eliges tú.
+   - Si marcas «Incluir contraseñas de la bóveda», van descifradas **dentro** del archivo cifrado, así que el respaldo sirve aunque se pierda la `VAULT_KEY`.
+   - Para abrirlo en tu computadora:
 
-1. **Respaldos automáticos de Hostinger:** hPanel → Archivos → Copias de seguridad. Incluyen la base de datos.
-2. **Respaldo manual de MySQL:** hPanel → Bases de datos → phpMyAdmin → Exportar. Por SSH:
-   ```bash
-   mysqldump -u USUARIO -p NOMBRE_BD > vektra-$(date +%F).sql
-   ```
-3. **Respaldo completo cifrado desde el panel:** Ajustes → Respaldo. Exporta un JSON cifrado con todos los datos. Llega en la fase 6.
+     ```bash
+     npm run backup:decrypt -- vektra-respaldo-2026-12-15-10-30.json
+     ```
 
-Ten en cuenta que los datos de la bóveda dentro de cualquier respaldo siguen cifrados con `VAULT_KEY`. **Un respaldo sin la `VAULT_KEY` correcta no permite recuperar las contraseñas.** Guarda la clave por separado de los respaldos.
+> Ten en cuenta que en los respaldos de MySQL (puntos 1 y 2) las contraseñas de la bóveda siguen cifradas con `VAULT_KEY`. Guarda la clave por separado.
 
 ## Seguridad
 
 | Medida | Detalle |
 |---|---|
 | Contraseñas | bcrypt cost 12, mínimo 12 caracteres |
-| 2FA | TOTP obligatorio con protección contra reutilizar un código y 10 códigos de respaldo de un solo uso |
-| Bloqueo | 5 fallos (contraseña o 2FA) en 15 min bloquean la cuenta 15 min. El mensaje es idéntico si el correo no existe |
+| 2FA | TOTP obligatorio, con protección contra reutilizar un código y 10 códigos de respaldo de un solo uso. Un admin puede reiniciar el 2FA de otro usuario |
+| Bloqueo | 5 fallos (contraseña o 2FA) en 15 min bloquean la cuenta 15 min, sin revelar si el correo existe |
 | Rate limit | 20 intentos de acceso cada 15 min por IP y 300 peticiones por minuto en la API |
-| Sesiones | Token de 256 bits en una cookie `__Host-` (`httpOnly`, `secure`, `sameSite=strict`). En la BD solo se guarda su HMAC. Se cierran tras 30 min de inactividad y duran como máximo 12 h. Se renuevan al completar el 2FA |
+| Sesiones | Cookie `__Host-` (`httpOnly`, `secure`, `sameSite=strict`). En la BD solo se guarda el HMAC del token. Se cierran tras 30 min de inactividad (también en pantalla) y duran como máximo 12 h |
 | CSRF | Token por sesión en una cabecera, más verificación del `Origin` |
-| Cabeceras | helmet: CSP estricta, HSTS, `frame-ancestors 'none'`, `no-referrer`, `X-Robots-Tag: noindex` |
-| Bóveda | AES-256-GCM con un IV aleatorio por valor y un tag de autenticación. Revelar un dato pide reconfirmar la identidad (válido 10 min) y queda auditado |
-| Auditoría | Quién, qué, cuándo, IP y navegador. Nunca guarda secretos |
-| Cambio de contraseña | Cierra todas las demás sesiones |
+| Cabeceras | helmet: CSP estricta sin CDN externos, HSTS, `frame-ancestors 'none'`, `no-referrer`, `X-Robots-Tag: noindex` y `robots.txt` con `Disallow: /` |
+| Bóveda | AES-256-GCM con un IV aleatorio por valor. El AAD liga cada valor a su registro y campo. Revelar o copiar pide reconfirmar la identidad si pasaron más de 10 min y queda auditado. El portapapeles se limpia a los 30 s |
+| Auditoría | Toda acción queda registrada: quién, qué, cuándo, IP y navegador. Nunca guarda secretos |
+| Rotar `VAULT_KEY` | Pon la clave actual en `VAULT_KEY_PREVIOUS`, define una `VAULT_KEY` nueva, ejecuta `npm run vault:rotate` y luego borra `VAULT_KEY_PREVIOUS` |
 
-**Rotar `VAULT_KEY`** (si sospechas que se filtró): el comando `npm run vault:rotate` llega en la fase 3. Este es el procedimiento:
+## Roles: administrador y asistente
 
-1. Pon la clave actual en `VAULT_KEY_PREVIOUS`.
-2. Genera una nueva `VAULT_KEY`.
-3. Ejecuta `npm run vault:rotate`.
-4. Borra `VAULT_KEY_PREVIOUS`.
+| | Admin | Asistente |
+|---|---|---|
+| Dashboard | Completo | Sin gastos ni utilidad |
+| Clientes, proyectos, recordatorios | Todo | Ver, crear y editar; no archivar |
+| Cobros | Todo | Ver y registrar abonos |
+| Bóveda | Todo | Solo ver los accesos marcados «Visible para el asistente» |
+| Apps y licencias | Todo | Solo ver |
+| Gastos, reportes, usuarios, auditoría, respaldo | ✓ | ✗ |
 
 ## Comandos
 
 | Comando | Qué hace |
 |---|---|
-| `npm run dev` | Desarrollo: API con recarga más la interfaz en http://localhost:5173 |
-| `npm run build` | Compila la interfaz (`dist/client`) y el servidor (`dist/server`) |
-| `npm start` | Arranca en producción (lee `process.env.PORT`) |
+| `npm run dev` | Desarrollo con recarga en vivo (http://localhost:5173) |
+| `npm run build` | Compila la interfaz y el servidor en `dist/` |
+| `npm start` | Arranca en producción |
 | `npm run db:migrate` | Aplica las migraciones pendientes |
-| `npm run db:generate` | (desarrollo) Genera una migración nueva a partir de cambios en el esquema |
-| `npm run db:seed` | Datos de ejemplo. **No corre en producción** |
-| `npm run create-admin` | Crea un usuario desde la consola |
-| `npm run gen:keys` | Genera `SESSION_SECRET`, `VAULT_KEY` y `CRON_TOKEN` aleatorios |
+| `npm run db:generate` | (desarrollo) Genera una migración a partir de cambios en el esquema |
+| `npm run db:sql` | Regenera `db/vektra-control-completo.sql` |
+| `npm run db:seed` | Datos de ejemplo (solo en desarrollo) |
+| `npm run create-admin` | Crea un usuario desde la consola (`-- --role assistant` para un asistente) |
+| `npm run gen:keys` | Genera `SESSION_SECRET`, `VAULT_KEY` y `CRON_TOKEN` |
+| `npm run vault:rotate` | Vuelve a cifrar la bóveda con una `VAULT_KEY` nueva |
+| `npm run backup:decrypt -- archivo.json` | Descifra un respaldo del panel |
 | `npm run typecheck` | Revisión de tipos TypeScript |
 
 ## Estructura del proyecto
@@ -244,25 +314,20 @@ Ten en cuenta que los datos de la bóveda dentro de cualquier respaldo siguen ci
 ```
 ├── server/             API Express (TypeScript)
 │   ├── config/         variables de entorno validadas con Zod
-│   ├── db/             conexión MySQL y esquema Drizzle
-│   ├── lib/            cifrado, contraseñas, TOTP, sesiones, auditoría, fechas
+│   ├── db/             conexión MySQL, esquema Drizzle y migrador
+│   ├── jobs/           tareas programadas (recurrentes, vencimientos, correo)
+│   ├── lib/            cifrado, contraseñas, TOTP, sesiones, auditoría, fechas, dinero
 │   ├── middleware/     autenticación, seguridad, validación, errores
-│   └── modules/        una carpeta por módulo (rutas + lógica)
+│   └── modules/        auth, vault, clients, projects, invoices, expenses, apps,
+│                       reminders, dashboard, reports, backup, users, settings, audit, cron
 ├── client/             interfaz React + Vite + Tailwind
-│   ├── public/         robots.txt, íconos y logos
-│   └── src/            componentes, pantallas y estilos
-├── shared/             validaciones Zod compartidas por servidor y cliente
-├── db/migrations/      migraciones SQL versionadas
-├── scripts/            migrate, create-admin, seed, gen-keys, build
-├── brand/              logos transparentes en varias versiones
-└── docs/               documentación de diseño y fases
+│   ├── public/         robots.txt, manifest, íconos y logos
+│   └── src/            componentes, pantallas por módulo y estilos
+├── shared/             validaciones Zod y enums compartidos por servidor y cliente
+├── db/
+│   ├── migrations/     migraciones SQL versionadas
+│   └── vektra-control-completo.sql   todas las tablas en un solo archivo
+├── scripts/            migrate, create-admin, seed, gen-keys, vault-rotate, backup-decrypt, export-sql
+├── brand/              logos transparentes
+└── docs/               propuesta de la fase 1
 ```
-
-## Estado por fases
-
-- [x] **Fase 1:** esquema de base de datos, estructura y sistema de diseño (`docs/FASE-1-PROPUESTA.md`)
-- [x] **Fase 2:** base del proyecto, autenticación, 2FA, sesiones, auditoría y ajustes de seguridad
-- [ ] **Fase 3:** bóveda de accesos cifrada
-- [ ] **Fase 4:** clientes y proyectos
-- [ ] **Fase 5:** cobros y pagos, gastos, apps y licencias
-- [ ] **Fase 6:** dashboard, recordatorios (más email y cron), reportes CSV/Excel y respaldo cifrado

@@ -30,9 +30,6 @@ function SideLink({ item, onClick }: { item: NavItem; onClick?: () => void }) {
           )}
           <Icon className={cn("size-[17px] shrink-0", isActive ? "text-sky" : "text-subtle group-hover:text-muted")} strokeWidth={1.8} />
           <span className="truncate">{item.label}</span>
-          {item.phase && (
-            <span className="ml-auto size-1.5 rounded-full bg-line-strong" title="Próximamente" aria-label="Próximamente" />
-          )}
         </>
       )}
     </NavLink>

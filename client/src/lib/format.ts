@@ -4,7 +4,8 @@ const dateTimeFmt = new Intl.DateTimeFormat("es-EC", {
   timeZone: TZ, day: "2-digit", month: "short", year: "numeric", hour: "2-digit", minute: "2-digit",
 });
 const dateFmt = new Intl.DateTimeFormat("es-EC", { timeZone: TZ, day: "2-digit", month: "short", year: "numeric" });
-const usdFmt = new Intl.NumberFormat("es-EC", { style: "currency", currency: "USD", minimumFractionDigits: 2 });
+// Formato habitual en Ecuador para dólares: $1,545.00
+const usdFmt = new Intl.NumberFormat("en-US", { style: "currency", currency: "USD", minimumFractionDigits: 2 });
 const rtf = new Intl.RelativeTimeFormat("es", { numeric: "auto" });
 
 export const formatDateTime = (v: string | Date) => dateTimeFmt.format(new Date(v));

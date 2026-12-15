@@ -7,8 +7,6 @@ export interface NavItem {
   to: string;
   label: string;
   icon: LucideIcon;
-  /** Fase en la que se construye el módulo (si aún no está listo). */
-  phase?: number;
   adminOnly?: boolean;
 }
 
@@ -17,21 +15,21 @@ export const NAV_GROUPS: { label: string; items: NavItem[] }[] = [
   {
     label: "Negocio",
     items: [
-      { to: "/clientes", label: "Clientes", icon: Users, phase: 4 },
-      { to: "/proyectos", label: "Proyectos", icon: FolderKanban, phase: 4 },
-      { to: "/boveda", label: "Bóveda", icon: KeyRound, phase: 3 },
-      { to: "/apps", label: "Apps y licencias", icon: Package, phase: 5 },
+      { to: "/clientes", label: "Clientes", icon: Users },
+      { to: "/proyectos", label: "Proyectos", icon: FolderKanban },
+      { to: "/boveda", label: "Bóveda", icon: KeyRound },
+      { to: "/apps", label: "Apps y licencias", icon: Package },
     ],
   },
   {
     label: "Finanzas",
     items: [
-      { to: "/cobros", label: "Cobros", icon: Receipt, phase: 5 },
-      { to: "/gastos", label: "Gastos", icon: Wallet, phase: 5, adminOnly: true },
-      { to: "/reportes", label: "Reportes", icon: ChartColumn, phase: 6, adminOnly: true },
+      { to: "/cobros", label: "Cobros", icon: Receipt },
+      { to: "/gastos", label: "Gastos", icon: Wallet, adminOnly: true },
+      { to: "/reportes", label: "Reportes", icon: ChartColumn, adminOnly: true },
     ],
   },
-  { label: "Control", items: [{ to: "/recordatorios", label: "Recordatorios", icon: BellRing, phase: 6 }] },
+  { label: "Control", items: [{ to: "/recordatorios", label: "Recordatorios", icon: BellRing }] },
 ];
 
 export const SETTINGS_ITEM: NavItem = { to: "/ajustes", label: "Ajustes", icon: Settings };

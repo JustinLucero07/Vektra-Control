@@ -11,6 +11,18 @@ import { apiLimiter, csrfProtection, helmetMiddleware, noIndex, noStore } from "
 import { authRouter } from "./modules/auth/routes";
 import { settingsRouter } from "./modules/settings/routes";
 import { auditRouter } from "./modules/audit/routes";
+import { vaultRouter } from "./modules/vault/routes";
+import { clientsRouter } from "./modules/clients/routes";
+import { projectsRouter } from "./modules/projects/routes";
+import { invoicesRouter, recurringRouter } from "./modules/invoices/routes";
+import { expensesRouter } from "./modules/expenses/routes";
+import { appsRouter, licensesRouter } from "./modules/apps/routes";
+import { remindersRouter } from "./modules/reminders/routes";
+import { dashboardRouter } from "./modules/dashboard/routes";
+import { reportsRouter } from "./modules/reports/routes";
+import { backupRouter } from "./modules/backup/routes";
+import { usersRouter } from "./modules/users/routes";
+import { cronRouter } from "./modules/cron/routes";
 
 export function createApp() {
   const app = express();
@@ -36,12 +48,27 @@ export function createApp() {
     res.json({ ok: true });
   });
 
+  api.use("/cron", cronRouter);
+
   api.use(attachSession);
   api.use(csrfProtection);
 
   api.use("/auth", authRouter);
   api.use("/settings", settingsRouter);
   api.use("/audit", auditRouter);
+  api.use("/vault", vaultRouter);
+  api.use("/clients", clientsRouter);
+  api.use("/projects", projectsRouter);
+  api.use("/invoices", invoicesRouter);
+  api.use("/recurring", recurringRouter);
+  api.use("/expenses", expensesRouter);
+  api.use("/apps", appsRouter);
+  api.use("/licenses", licensesRouter);
+  api.use("/reminders", remindersRouter);
+  api.use("/dashboard", dashboardRouter);
+  api.use("/reports", reportsRouter);
+  api.use("/backup", backupRouter);
+  api.use("/users", usersRouter);
 
   api.use(notFoundApi);
   app.use("/api", api);

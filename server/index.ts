@@ -3,7 +3,8 @@ import { createApp } from "./app";
 import { pool } from "./db/client";
 import { runMigrations } from "./db/migrate";
 import { countUsers, createUser } from "./lib/users";
-import { purgeExpiredSessions } from "./lib/session";
+import { runJobs } from "./jobs";
+import { ensureDefaultCategories } from "./modules/expenses/routes";
 
 async function main() {
   if (env.AUTO_MIGRATE) {
@@ -27,9 +28,12 @@ async function main() {
     console.log(`✓ Vektra Control escuchando en el puerto ${env.PORT} (${env.NODE_ENV})`);
   });
 
-  // Limpieza de sesiones vencidas cada hora (timer liviano, sin workers).
-  const timer = setInterval(() => purgeExpiredSessions().catch(() => {}), 3_600_000);
-  timer.unref();
+  await ensureDefaultCategories();
+
+  // Tareas programadas: al arrancar y cada 6 horas (además del cron de hPanel).
+  const jobs = (src: "startup" | "timer") => runJobs(src).catch((e) => console.error("[jobs]", e));
+  setTimeout(() => jobs("startup"), 10_000).unref();
+  setInterval(() => jobs("timer"), 6 * 3_600_000).unref();
 
   const shutdown = () => {
     server.close(() => pool.end().finally(() => process.exit(0)));
