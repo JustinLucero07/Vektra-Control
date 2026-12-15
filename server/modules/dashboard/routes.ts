@@ -2,7 +2,11 @@ import { Router } from "express";
 import { and, asc, eq, gte, inArray, lte, sql } from "drizzle-orm";
 import { db, pool } from "../../db/client";
 import { clients, expenses, invoices, payments, vaultEntries } from "../../db/schema";
-import { addMonths, monthRange, today } from "../../lib/dates";
+import { addDays, addMonths, monthRange, today } from "../../lib/dates";
+import { z } from "zod";
+import { parseQuery } from "../../middleware/validate";
+import { getBusiness } from "../../lib/settings";
+import { AUDIT_LABELS } from "@shared/audit";
 import { fromCents, toCents } from "../../lib/money";
 import { isAdmin } from "../../lib/route";
 import { requireAuth } from "../../middleware/auth";
@@ -21,13 +25,33 @@ const sumExpenses = async (from: string, to: string) => {
   return fromCents(toCents(r?.v));
 };
 
+/** Rango del período elegido y el período anterior equivalente (mismo número de días transcurridos). */
+function periodRanges(period: "month" | "quarter" | "year", now: string) {
+  let start: string;
+  if (period === "month") start = `${now.slice(0, 7)}-01`;
+  else if (period === "quarter") {
+    const q = Math.floor((Number(now.slice(5, 7)) - 1) / 3) * 3 + 1;
+    start = `${now.slice(0, 4)}-${String(q).padStart(2, "0")}-01`;
+  } else start = `${now.slice(0, 4)}-01-01`;
+  const months = period === "month" ? 1 : period === "quarter" ? 3 : 12;
+  const prevStart = addMonths(start, -months);
+  const elapsed = Math.round((Date.parse(now) - Date.parse(start)) / 86_400_000);
+  const prevEndCandidate = addDays(prevStart, elapsed);
+  const prevEnd = prevEndCandidate < start ? prevEndCandidate : addDays(start, -1);
+  return { cur: { from: start, to: now }, prev: { from: prevStart, to: prevEnd } };
+}
+
+const pct = (cur: number, prev: number) => (prev === 0 ? (cur === 0 ? 0 : null) : Math.round(((cur - prev) / Math.abs(prev)) * 1000) / 10);
+
 dashboardRouter.get("/", async (req, res) => {
   await syncOverdue();
   const admin = isAdmin(req);
+  const { period } = parseQuery(z.object({ period: z.enum(["month", "quarter", "year"]).default("month") }), req);
   const now = today();
   const month = monthRange(now);
   const yearStart = `${now.slice(0, 4)}-01-01`;
   const yearEnd = `${now.slice(0, 4)}-12-31`;
+  const { cur, prev } = periodRanges(period, now);
   const seriesStart = addMonths(month.start, -11);
 
   const [incomeMonth, incomeYear, expMonth, expYear] = await Promise.all([
@@ -36,6 +60,14 @@ dashboardRouter.get("/", async (req, res) => {
     admin ? sumExpenses(month.start, month.end) : Promise.resolve("0.00"),
     admin ? sumExpenses(yearStart, yearEnd) : Promise.resolve("0.00"),
   ]);
+
+  const [pIncome, pPrevIncome, pExp, pPrevExp] = await Promise.all([
+    sumPayments(cur.from, cur.to),
+    sumPayments(prev.from, prev.to),
+    admin ? sumExpenses(cur.from, cur.to) : Promise.resolve("0.00"),
+    admin ? sumExpenses(prev.from, prev.to) : Promise.resolve("0.00"),
+  ]);
+  const ci = Number(pIncome), pi = Number(pPrevIncome), ce = Number(pExp), pe = Number(pPrevExp);
 
   const [pending] = await db
     .select({
@@ -76,6 +108,38 @@ dashboardRouter.get("/", async (req, res) => {
     .orderBy(asc(invoices.dueDate))
     .limit(6);
 
+  // Gastos por categoría del período
+  const [catRows] = admin
+    ? await pool.query(
+        `SELECT ec.name, ec.color, SUM(e.amount) total FROM expenses e JOIN expense_categories ec ON ec.id = e.category_id
+         WHERE e.date BETWEEN ? AND ? GROUP BY ec.id ORDER BY total DESC`,
+        [cur.from, cur.to],
+      )
+    : [[]];
+  // Flujo de caja de los últimos 6 meses: facturado vs. cobrado
+  const flowStart = addMonths(month.start, -5);
+  const [billedRows] = await pool.query(
+    `SELECT DATE_FORMAT(issue_date,'%Y-%m') m, SUM(amount) v FROM invoices WHERE status <> 'anulado' AND issue_date >= ? GROUP BY m`,
+    [flowStart],
+  );
+  const cashflow = Array.from({ length: 6 }, (_, i) => {
+    const m = addMonths(flowStart, i).slice(0, 7);
+    return {
+      month: m,
+      billed: Number((billedRows as { m: string; v: string }[]).find((r) => r.m === m)?.v ?? 0),
+      collected: Number(incomeSeries.find((r) => r.m === m)?.v ?? 0),
+    };
+  });
+  // Actividad reciente (solo admin)
+  const [activityRows] = admin
+    ? await pool.query(
+        `SELECT a.id, a.action, a.entity_type entityType, a.metadata, a.created_at createdAt, u.name userName
+         FROM audit_logs a LEFT JOIN users u ON u.id = a.user_id
+         WHERE a.action NOT IN ('auth.login.password_ok','system.jobs') ORDER BY a.id DESC LIMIT 8`,
+      )
+    : [[]];
+  const business = await getBusiness();
+
   const reminders = await listReminders(30, { includeExpenses: admin });
   const renewals = reminders.filter((r) => r.type !== "cobro").slice(0, 8);
 
@@ -89,6 +153,31 @@ dashboardRouter.get("/", async (req, res) => {
   const [vault] = await db.select({ n: sql<number>`COUNT(*)` }).from(vaultEntries);
 
   res.json({
+    period: {
+      key: period,
+      from: cur.from,
+      to: cur.to,
+      income: ci.toFixed(2),
+      expenses: admin ? ce.toFixed(2) : null,
+      profit: admin ? (ci - ce).toFixed(2) : null,
+      change: { income: pct(ci, pi), expenses: admin ? pct(ce, pe) : null, profit: admin ? pct(ci - ce, pi - pe) : null },
+    },
+    goal: business.monthlyGoal ? { target: business.monthlyGoal, current: incomeMonth } : null,
+    categories: (catRows as { name: string; color: string; total: string }[]).map((c) => ({ name: c.name, color: c.color, total: Number(c.total) })),
+    cashflow,
+    activity: (activityRows as { id: number; action: string; entityType: string | null; metadata: unknown; createdAt: string; userName: string | null }[]).map((a) => {
+      const meta = typeof a.metadata === "string" ? JSON.parse(a.metadata) : a.metadata;
+      const m = (meta ?? {}) as Record<string, unknown>;
+      return {
+        id: a.id,
+        label: AUDIT_LABELS[a.action] ?? a.action,
+        action: a.action,
+        detail: (m.title ?? m.name ?? m.number ?? m.description ?? m.concept ?? null) as string | null,
+        amount: (m.amount as string | undefined) ?? null,
+        userName: a.userName,
+        createdAt: a.createdAt,
+      };
+    }),
     month: { income: incomeMonth, expenses: admin ? expMonth : null, profit: admin ? fromCents(toCents(incomeMonth) - toCents(expMonth)) : null },
     year: { income: incomeYear, expenses: admin ? expYear : null, profit: admin ? fromCents(toCents(incomeYear) - toCents(expYear)) : null },
     pending: {
