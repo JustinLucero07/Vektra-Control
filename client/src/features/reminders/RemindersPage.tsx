@@ -17,6 +17,7 @@ import { formatDate, formatUSD } from "@/lib/format";
 import { toOptions, useClientOptions } from "@/lib/queries";
 import { daysLabel, plusDays, todayISO } from "@/lib/status";
 import { useForm } from "@/lib/useForm";
+import { useNewParam } from "@/lib/useNewParam";
 
 export interface ReminderItem {
   key: string; type: keyof typeof REMINDER_TYPES.names; title: string; subtitle: string | null; dueDate: string; daysLeft: number; link: string; amount?: string; manualId?: number;
@@ -37,7 +38,7 @@ export function RemindersPage() {
   const qc = useQueryClient();
   const [days, setDays] = useState("60");
   const [type, setType] = useState("");
-  const [creating, setCreating] = useState(false);
+  const [creating, setCreating] = useNewParam();
   const { data, isLoading } = useQuery({ queryKey: ["reminders", days], queryFn: () => api<ReminderItem[]>(`/reminders?days=${days}`) });
   const items = (data ?? []).filter((i) => !type || i.type === type);
 

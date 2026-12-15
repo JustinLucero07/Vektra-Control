@@ -18,6 +18,7 @@ import { timeAgo } from "@/lib/format";
 import { toOptions, useClientOptions } from "@/lib/queries";
 import { useReauth } from "@/features/auth/ReauthProvider";
 import { VaultForm } from "./VaultForm";
+import { useNewParam } from "@/lib/useNewParam";
 
 export interface VaultEntry {
   id: number; title: string; type: (typeof VAULT_TYPES.values)[number]; clientId: number | null; projectId: number | null;
@@ -42,6 +43,13 @@ export function VaultPage() {
   const [clientId, setClientId] = useState(urlParams.get("clientId") ?? "");
   const [editing, setEditing] = useState<VaultEntry | "new" | null>(null);
   const clients = useClientOptions();
+  const [creating, setCreating] = useNewParam();
+  useEffect(() => {
+    if (creating && isAdmin) {
+      setEditing("new");
+      setCreating(false);
+    }
+  }, [creating, setCreating, isAdmin]);
 
   useEffect(() => {
     const t = setTimeout(() => setDebounced(q), 200);

@@ -22,7 +22,11 @@ clientsRouter.get("/options", async (_req, res) => {
   );
 });
 
-const listQuery = z.object({ q: z.string().trim().max(100).optional(), status: z.enum(CLIENT_STATUS.values).optional() });
+const listQuery = z.object({
+  q: z.string().trim().max(100).optional(),
+  status: z.enum(CLIENT_STATUS.values).optional(),
+  debt: z.enum(["1"]).optional(),
+});
 
 clientsRouter.get("/", async (req, res) => {
   const q = parseQuery(listQuery, req);
@@ -44,7 +48,8 @@ clientsRouter.get("/", async (req, res) => {
     .where(and(...where))
     .orderBy(asc(clients.name))
     .limit(1000);
-  res.json(rows.map((r) => ({ ...r, projectsCount: Number(r.projectsCount), balance: Number(r.balance).toFixed(2) })));
+  const out = rows.map((r) => ({ ...r, projectsCount: Number(r.projectsCount), balance: Number(r.balance).toFixed(2) }));
+  res.json(q.debt ? out.filter((r) => Number(r.balance) > 0) : out);
 });
 
 /** Ficha completa: datos + historial de proyectos, cobros, pagos, licencias y accesos. */

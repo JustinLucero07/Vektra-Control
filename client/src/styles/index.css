@@ -75,6 +75,7 @@
   --color-warning: #b26b00;
   --color-danger: #d4334a;
   color-scheme: light;
+  --avatar-l: 38%;
 }
 .force-light {
   background: var(--color-bg);

@@ -8,7 +8,10 @@ import { projectSchema } from "@shared/schemas";
 import { PageHeader } from "@/layouts/AppShell";
 import { Button } from "@/components/ui/Button";
 import { Field } from "@/components/ui/Field";
-import { FilterSelect, SearchInput, SelectField, TextareaField } from "@/components/ui/Inputs";
+import { SelectField, TextareaField } from "@/components/ui/Inputs";
+import { FilterBar, useUrlFilters, type FilterDef } from "@/components/filters/FilterBar";
+import { ProjectIcon } from "@/components/ProjectIcon";
+import { useNewParam } from "@/lib/useNewParam";
 import { DataTable } from "@/components/ui/Table";
 import { EmptyState, ListSkeleton } from "@/components/ui/States";
 import { FormDialog } from "@/components/FormDialog";
@@ -17,7 +20,7 @@ import { api, errorMessage } from "@/lib/api";
 import { useUser } from "@/lib/auth";
 import { formatUSD } from "@/lib/format";
 import { toOptions, useClientOptions } from "@/lib/queries";
-import { DueDate, ProjectStatus, todayISO } from "@/lib/status";
+import { daysUntil, DueDate, ProjectStatus, todayISO } from "@/lib/status";
 import { useForm } from "@/lib/useForm";
 
 export interface Project {
@@ -30,24 +33,26 @@ export interface Project {
 /** Próxima renovación (la más cercana entre dominio, hosting y SSL). */
 const nextRenewal = (p: Project) => [p.domainRenewalDate, p.hostingRenewalDate, p.sslExpiryDate].filter(Boolean).sort()[0] ?? null;
 
+const nextRenewalDays = (p: Project) => {
+  const d = nextRenewal(p);
+  return d ? daysUntil(d) : null;
+};
+
 export function ProjectsPage() {
   const [params, setParams] = useSearchParams();
-  const [q, setQ] = useState("");
-  const [debounced, setDebounced] = useState("");
-  const [status, setStatus] = useState("");
-  const [clientId, setClientId] = useState(params.get("clientId") ?? "");
-  const [editing, setEditing] = useState<Project | "new" | null>(null);
   const clients = useClientOptions();
-  useEffect(() => {
-    const t = setTimeout(() => setDebounced(q), 200);
-    return () => clearTimeout(t);
-  }, [q]);
-
-  const qs = new URLSearchParams();
-  if (debounced) qs.set("q", debounced);
-  if (status) qs.set("status", status);
-  if (clientId) qs.set("clientId", clientId);
-  const { data, isLoading } = useQuery({ queryKey: ["projects", debounced, status, clientId], queryFn: () => api<Project[]>(`/projects?${qs}`), placeholderData: (p) => p });
+  const defs: FilterDef[] = [
+    { type: "search", key: "q", placeholder: "Buscar por nombre, dominio, tecnología o cliente…" },
+    { type: "select", key: "status", label: "Estado", options: toOptions(PROJECT_STATUS) },
+    { type: "select", key: "type", label: "Tipo", options: toOptions(PROJECT_TYPES) },
+    { type: "select", key: "clientId", label: "Cliente", options: clients.data ?? [] },
+    { type: "toggle", key: "renewal", label: "Renueva en 30 días" },
+  ];
+  const filters = useUrlFilters(defs);
+  const apiQuery = filters.query.replace(/(^|&)renewal=1(&|$)/, "$1renewal=30$2");
+  const [editing, setEditing] = useState<Project | "new" | null>(null);
+  const [creating, setCreating] = useNewParam();
+  const { data, isLoading } = useQuery({ queryKey: ["projects", apiQuery], queryFn: () => api<Project[]>(`/projects?${apiQuery}`), placeholderData: (p) => p });
 
   // Abrir directamente un proyecto desde un enlace (?id=…)
   useEffect(() => {
@@ -59,6 +64,12 @@ export function ProjectsPage() {
       setParams(params, { replace: true });
     }
   }, [data, params, setParams]);
+  useEffect(() => {
+    if (creating) {
+      setEditing("new");
+      setCreating(false);
+    }
+  }, [creating, setCreating]);
 
   return (
     <div className="animate-fade-up">
@@ -67,47 +78,62 @@ export function ProjectsPage() {
         description="Webs, tiendas y apps de tus clientes, con sus renovaciones y mantenimiento."
         actions={<Button icon={<Plus className="size-4" />} onClick={() => setEditing("new")}>Nuevo proyecto</Button>}
       />
-      <div className="mb-5 grid gap-3 sm:grid-cols-[1fr_190px_220px]">
-        <SearchInput value={q} onChange={setQ} placeholder="Buscar por nombre, dominio, tecnología o cliente…" />
-        <FilterSelect label="Todos los estados" value={status} onChange={setStatus} options={toOptions(PROJECT_STATUS)} />
-        <FilterSelect label="Todos los clientes" value={clientId} onChange={setClientId} options={clients.data ?? []} />
-      </div>
+      <FilterBar page="proyectos" defs={defs} filters={filters} />
       {isLoading ? (
         <ListSkeleton />
       ) : !data?.length ? (
-        <EmptyState icon={FolderKanban} title="Sin proyectos" description="Registra las webs y apps de tus clientes para controlar sus renovaciones." action={<Button icon={<Plus className="size-4" />} onClick={() => setEditing("new")}>Nuevo proyecto</Button>} />
+        <EmptyState icon={FolderKanban} title={filters.query ? "Sin resultados" : "Sin proyectos"} description={filters.query ? "Prueba con otros filtros." : "Registra las webs y apps de tus clientes para controlar sus renovaciones."} action={!filters.query && <Button icon={<Plus className="size-4" />} onClick={() => setEditing("new")}>Nuevo proyecto</Button>} />
       ) : (
         <DataTable
+          tableId="proyectos"
           rows={data}
           rowKey={(r) => r.id}
           onRowClick={(r) => setEditing(r)}
-          mobileTitle={(r) => <p className="truncate text-[14px] font-medium">{r.name} <span className="text-muted">· {r.clientName}</span></p>}
+          mobileTitle={(r) => (
+            <div className="flex items-center gap-2.5">
+              <ProjectIcon project={r} size="sm" />
+              <p className="truncate text-[14px] font-medium">{r.name} <span className="text-muted">· {r.clientName}</span></p>
+            </div>
+          )}
           mobileAside={(r) => <ProjectStatus s={r.status} />}
           columns={[
             {
-              key: "name", header: "Proyecto",
+              key: "name", header: "Proyecto", sortValue: (r) => r.name,
               cell: (r) => (
-                <div className="min-w-0">
-                  <p className="flex items-center gap-1.5 truncate font-medium">
-                    {r.name}
-                    {r.url && (
-                      <a href={r.url} target="_blank" rel="noopener noreferrer" onClick={(e) => e.stopPropagation()} className="text-subtle hover:text-sky" aria-label="Abrir sitio">
-                        <ExternalLink className="size-3.5" />
-                      </a>
-                    )}
-                  </p>
-                  <p className="truncate text-[12.5px] text-muted">{r.clientName} · {PROJECT_TYPES.names[r.type]}{r.technology ? ` · ${r.technology}` : ""}</p>
+                <div className="flex min-w-0 items-center gap-3">
+                  <ProjectIcon project={r} />
+                  <div className="min-w-0">
+                    <p className="flex items-center gap-1.5 truncate font-medium">
+                      {r.name}
+                      {r.url && (
+                        <a href={r.url} target="_blank" rel="noopener noreferrer" onClick={(e) => e.stopPropagation()} className="text-subtle hover:text-sky" aria-label="Abrir sitio">
+                          <ExternalLink className="size-3.5" />
+                        </a>
+                      )}
+                    </p>
+                    <p className="truncate text-[12.5px] text-muted">{r.clientName} · {PROJECT_TYPES.names[r.type]}{r.technology ? ` · ${r.technology}` : ""}</p>
+                  </div>
                 </div>
               ),
             },
-            { key: "domain", header: "Dominio", cell: (r) => <span className="text-muted">{r.domain ?? "—"}</span> },
-            { key: "renewal", header: "Próx. renovación", cell: (r) => <DueDate date={nextRenewal(r)} /> },
-            { key: "maint", header: "Mantenimiento", align: "right", cell: (r) => (r.maintenanceFee ? <span className="num">{formatUSD(r.maintenanceFee)}/mes</span> : <span className="text-subtle">—</span>), hideOnMobile: true },
-            { key: "status", header: "Estado", cell: (r) => <ProjectStatus s={r.status} />, hideOnMobile: true },
+            { key: "domain", header: "Dominio", sortValue: (r) => r.domain, cell: (r) => <span className="text-muted">{r.domain ?? "—"}</span> },
+            { key: "hosting", header: "Hosting", sortValue: (r) => r.hostingProvider, cell: (r) => <span className="text-muted">{r.hostingProvider ?? "—"}</span>, hideOnMobile: true, defaultHidden: true },
+            { key: "renewal", header: "Próx. renovación", sortValue: (r) => nextRenewalDays(r), cell: (r) => <DueDate date={nextRenewal(r)} /> },
+            {
+              key: "price", header: "Precio", align: "right", sortValue: (r) => Number(r.price), hideOnMobile: true, defaultHidden: true,
+              cell: (r) => <span className="num">{formatUSD(r.price)}</span>,
+              total: (rows) => <span className="num">{formatUSD(rows.reduce((a, r) => a + Number(r.price), 0))}</span>,
+            },
+            {
+              key: "maint", header: "Mantenimiento", align: "right", sortValue: (r) => Number(r.maintenanceFee ?? 0), hideOnMobile: true,
+              cell: (r) => (r.maintenanceFee ? <span className="num">{formatUSD(r.maintenanceFee)}/mes</span> : <span className="text-subtle">—</span>),
+              total: (rows) => <span className="num">{formatUSD(rows.reduce((a, r) => a + Number(r.maintenanceFee ?? 0), 0))}/mes</span>,
+            },
+            { key: "status", header: "Estado", sortValue: (r) => r.status, cell: (r) => <ProjectStatus s={r.status} />, hideOnMobile: true },
           ]}
         />
       )}
-      {editing && <ProjectForm project={editing === "new" ? null : editing} defaultClientId={clientId} onClose={() => setEditing(null)} />}
+      {editing && <ProjectForm project={editing === "new" ? null : editing} defaultClientId={filters.values.clientId} onClose={() => setEditing(null)} />}
     </div>
   );
 }

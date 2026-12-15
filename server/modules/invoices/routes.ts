@@ -23,6 +23,9 @@ const listQuery = z.object({
   clientId: z.coerce.number().int().positive().optional(),
   from: z.iso.date().optional(),
   to: z.iso.date().optional(),
+  projectId: z.coerce.number().int().positive().optional(),
+  min: z.coerce.number().min(0).optional(),
+  max: z.coerce.number().min(0).optional(),
 });
 
 invoicesRouter.get("/", async (req, res) => {
@@ -34,6 +37,9 @@ invoicesRouter.get("/", async (req, res) => {
   if (q.clientId) where.push(eq(invoices.clientId, q.clientId));
   if (q.from) where.push(gte(invoices.issueDate, q.from));
   if (q.to) where.push(lte(invoices.issueDate, q.to));
+  if (q.projectId) where.push(eq(invoices.projectId, q.projectId));
+  if (q.min !== undefined) where.push(gte(invoices.amount, q.min.toFixed(2)));
+  if (q.max !== undefined) where.push(lte(invoices.amount, q.max.toFixed(2)));
   if (q.q) {
     const term = `%${q.q.replace(/[%_]/g, "\\$&")}%`;
     where.push(or(like(invoices.number, term), like(invoices.concept, term), like(clients.name, term))!);

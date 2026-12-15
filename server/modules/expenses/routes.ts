@@ -55,6 +55,9 @@ const listQuery = z.object({
   from: z.iso.date().optional(),
   to: z.iso.date().optional(),
   recurring: z.enum(["1"]).optional(),
+  clientId: z.coerce.number().int().positive().optional(),
+  min: z.coerce.number().min(0).optional(),
+  max: z.coerce.number().min(0).optional(),
 });
 
 expensesRouter.get("/", async (req, res) => {
@@ -64,6 +67,9 @@ expensesRouter.get("/", async (req, res) => {
   if (q.from) where.push(gte(expenses.date, q.from));
   if (q.to) where.push(lte(expenses.date, q.to));
   if (q.recurring) where.push(eq(expenses.isRecurring, true));
+  if (q.clientId) where.push(eq(expenses.clientId, q.clientId));
+  if (q.min !== undefined) where.push(gte(expenses.amount, q.min.toFixed(2)));
+  if (q.max !== undefined) where.push(lte(expenses.amount, q.max.toFixed(2)));
   if (q.q) {
     const term = `%${q.q.replace(/[%_]/g, "\\$&")}%`;
     where.push(or(like(expenses.description, term), like(expenses.vendor, term))!);
