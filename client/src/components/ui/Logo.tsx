@@ -1,9 +1,12 @@
 import { cn } from "@/lib/cn";
+import { useTheme } from "@/lib/theme";
 
-export function Wordmark({ className }: { className?: string }) {
+export function Wordmark({ className, forceLight }: { className?: string; forceLight?: boolean }) {
+  const { resolved } = useTheme();
+  const light = forceLight || resolved === "light";
   return (
     <img
-      src="/brand/vektra-wordmark-color.png"
+      src={light ? "/brand/vektra-wordmark-color-light.png" : "/brand/vektra-wordmark-color.png"}
       alt="Vektra Systems"
       className={cn("h-7 w-auto select-none", className)}
       draggable={false}

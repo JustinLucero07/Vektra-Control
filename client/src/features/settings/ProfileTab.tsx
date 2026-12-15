@@ -7,6 +7,7 @@ import { Button } from "@/components/ui/Button";
 import { Badge } from "@/components/ui/Badge";
 import { api, ApiError, errorMessage } from "@/lib/api";
 import { useRefreshMe, useUser } from "@/lib/auth";
+import { ThemeToggle } from "@/components/ThemeToggle";
 
 export function ProfileTab() {
   const { user } = useUser();
@@ -40,7 +41,14 @@ export function ProfileTab() {
   };
 
   return (
-    <Card className="max-w-2xl">
+    <div className="max-w-2xl space-y-6">
+    <Card>
+      <CardHeader title="Apariencia" description="Elige el tema del panel. «Automático» sigue la configuración de tu dispositivo." />
+      <CardBody>
+        <ThemeToggle withLabels className="flex w-full sm:w-auto" />
+      </CardBody>
+    </Card>
+    <Card>
       <CardHeader
         title="Perfil"
         description="Tu nombre y el correo con el que inicias sesión."
@@ -60,5 +68,6 @@ export function ProfileTab() {
         </form>
       </CardBody>
     </Card>
+    </div>
   );
 }

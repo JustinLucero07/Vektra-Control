@@ -49,6 +49,38 @@
   }
 }
 
+/* ─── Modo claro: mismos tokens, otros valores ───────────────────────
+   Se activa con <html data-theme="light">. ".force-light" fuerza el modo
+   claro en una zona (vistas de impresión / PDF). */
+[data-theme="light"],
+.force-light {
+  --color-bg: #f6f7f9;
+  --color-surface: #ffffff;
+  --color-surface-2: #f1f3f6;
+  --color-surface-3: #e7eaef;
+  --color-line: #e3e6eb;
+  --color-line-strong: #d0d5dd;
+
+  --color-fg: #0b1220;
+  --color-muted: #566070;
+  --color-subtle: #8a93a3;
+
+  --color-cyan: #0a9fa5;
+  --color-sky: #1a7fc4;
+  --color-blue: #1c68f1;
+  --color-blue-hover: #1559d6;
+  --color-violet: #6b57d9;
+
+  --color-success: #0f9566;
+  --color-warning: #b26b00;
+  --color-danger: #d4334a;
+  color-scheme: light;
+}
+.force-light {
+  background: var(--color-bg);
+  color: var(--color-fg);
+}
+
 @layer base {
   html {
     background: var(--color-bg);
@@ -65,6 +97,14 @@
     line-height: 1.5;
     font-feature-settings: "cv11", "ss01";
     min-height: 100dvh;
+  }
+  [data-theme="light"] {
+    color-scheme: light;
+  }
+  /* Transición suave al cambiar de tema (solo durante el cambio). */
+  html.theme-transition,
+  html.theme-transition * {
+    transition: background-color 250ms ease, border-color 250ms ease, color 200ms ease !important;
   }
   ::selection {
     background: color-mix(in oklab, var(--color-sky) 35%, transparent);
@@ -106,9 +146,20 @@
   }
   /* Patrón de puntos tenue que evoca las "partículas" del isotipo */
   .dot-grid {
-    background-image: radial-gradient(circle at 1px 1px, rgb(134 145 165 / 0.13) 1px, transparent 0);
+    background-image: radial-gradient(circle at 1px 1px, color-mix(in oklab, var(--color-muted) 22%, transparent) 1px, transparent 0);
     background-size: 22px 22px;
   }
+}
+
+/* Sombras más suaves en modo claro */
+[data-theme="light"] .shadow-2xl {
+  --tw-shadow-color: rgb(15 23 42 / 0.12);
+}
+
+@media print {
+  @page { margin: 14mm; }
+  .no-print { display: none !important; }
+  html, body { background: #fff !important; }
 }
 
 @media (prefers-reduced-motion: reduce) {

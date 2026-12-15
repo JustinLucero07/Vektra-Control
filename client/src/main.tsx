@@ -6,6 +6,7 @@ import { Toaster } from "sonner";
 import { router } from "./router";
 import { ME_KEY } from "./lib/auth";
 import { setUnauthorizedHandler } from "./lib/api";
+import { ThemeProvider, useTheme } from "./lib/theme";
 import "./styles/index.css";
 
 const queryClient = new QueryClient({
@@ -20,20 +21,29 @@ setUnauthorizedHandler(() => {
   router.navigate("/login?motivo=expirada", { replace: true });
 });
 
+function ThemedToaster() {
+  const { resolved } = useTheme();
+  return (
+    <Toaster
+      theme={resolved}
+      position="top-center"
+      toastOptions={{
+        classNames: {
+          toast: "!bg-surface !border !border-line !text-fg !rounded-xl !shadow-2xl !shadow-black/50 !font-sans",
+          description: "!text-muted",
+        },
+      }}
+    />
+  );
+}
+
 createRoot(document.getElementById("root")!).render(
   <StrictMode>
-    <QueryClientProvider client={queryClient}>
-      <RouterProvider router={router} />
-      <Toaster
-        theme="dark"
-        position="top-center"
-        toastOptions={{
-          classNames: {
-            toast: "!bg-surface !border !border-line !text-fg !rounded-xl !shadow-2xl !shadow-black/50 !font-sans",
-            description: "!text-muted",
-          },
-        }}
-      />
-    </QueryClientProvider>
+    <ThemeProvider>
+      <QueryClientProvider client={queryClient}>
+        <RouterProvider router={router} />
+        <ThemedToaster />
+      </QueryClientProvider>
+    </ThemeProvider>
   </StrictMode>,
 );

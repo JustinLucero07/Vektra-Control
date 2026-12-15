@@ -6,6 +6,7 @@ import { useLogout, useUser } from "@/lib/auth";
 import { cn } from "@/lib/cn";
 import { ALL_ITEMS, MOBILE_PRIMARY, NAV_GROUPS, SETTINGS_ITEM, type NavItem } from "@/lib/nav";
 import { useIdleLogout } from "@/lib/useIdleLogout";
+import { ThemeQuickToggle, ThemeToggle } from "@/components/ThemeToggle";
 
 const visible = (items: NavItem[], role: string) => items.filter((i) => !i.adminOnly || role === "admin");
 
@@ -90,6 +91,7 @@ function Sidebar() {
       </nav>
       <div className="space-y-3 border-t border-line p-3">
         <SideLink item={SETTINGS_ITEM} />
+        <ThemeToggle className="flex w-full" />
         <UserBlock />
       </div>
     </aside>
@@ -102,7 +104,8 @@ function MobileTopBar() {
   return (
     <header className="sticky top-0 z-30 flex h-14 items-center gap-3 border-b border-line bg-bg/85 px-4 pt-[env(safe-area-inset-top)] backdrop-blur-xl lg:hidden">
       <Isotipo className="h-6" />
-      <span className="text-[15px] font-semibold tracking-tight">{current?.label ?? "Vektra Control"}</span>
+      <span className="flex-1 truncate text-[15px] font-semibold tracking-tight">{current?.label ?? "Vektra Control"}</span>
+      <ThemeQuickToggle />
     </header>
   );
 }
