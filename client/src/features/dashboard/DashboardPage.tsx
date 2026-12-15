@@ -17,6 +17,7 @@ import { formatUSD, timeAgo } from "@/lib/format";
 import { useThemeColors } from "@/lib/theme";
 import { DueDate, InvoiceStatus, todayISO } from "@/lib/status";
 import { ReminderRow, type ReminderItem } from "@/features/reminders/RemindersPage";
+import { MonthDetail } from "./MonthDetail";
 
 type Period = "month" | "quarter" | "year";
 interface Dashboard {
@@ -78,6 +79,7 @@ export function DashboardPage() {
   const [period, setPeriod] = useState<Period>(() => (localStorage.getItem("vk-dashboard-period") as Period) || "month");
   const [layout, setLayout] = useState<Layout>(loadLayout);
   const [customizing, setCustomizing] = useState(false);
+  const [detailMonth, setDetailMonth] = useState<string | null>(null);
   const { data } = useQuery({ queryKey: ["dashboard", period], queryFn: () => api<Dashboard>(`/dashboard?period=${period}`), refetchInterval: 5 * 60_000, placeholderData: (p) => p });
   const c = useThemeColors();
   const today = new Intl.DateTimeFormat("es-EC", { weekday: "long", day: "numeric", month: "long", timeZone: "America/Guayaquil" }).format(new Date());
@@ -103,10 +105,11 @@ export function DashboardPage() {
       case "trend":
         return (
           <Card className="h-full">
-            <CardHeader title={isAdmin ? "Ingresos vs. gastos" : "Ingresos"} description="Últimos 12 meses (pagos recibidos)" />
+            <CardHeader title={isAdmin ? "Ingresos vs. gastos" : "Ingresos"} description="Últimos 12 meses · pulsa un mes para ver su detalle" />
             <div className="px-2 pb-4 pt-3">
               <Chart
                 height={260}
+                onPointClick={(d) => setDetailMonth(String(d.m))}
                 spec={{
                   kind: isAdmin ? "combo" : "bar",
                   xKey: "mes",
@@ -114,7 +117,7 @@ export function DashboardPage() {
                     { key: "income", label: "Ingresos", color: "sky", as: "bar" },
                     ...(isAdmin ? [{ key: "expenses", label: "Gastos", color: "violet" as const, as: "bar" as const }, { key: "profit", label: "Utilidad", color: "success" as const, as: "line" as const }] : []),
                   ],
-                  data: series.map((s) => ({ mes: monthLabel(s.month), income: s.income, expenses: s.expenses, profit: Math.round((s.income - s.expenses) * 100) / 100 })),
+                  data: series.map((s) => ({ m: s.month, mes: monthLabel(s.month), income: s.income, expenses: s.expenses, profit: Math.round((s.income - s.expenses) * 100) / 100 })),
                 }}
               />
             </div>
@@ -199,14 +202,15 @@ export function DashboardPage() {
       case "cashflow":
         return (
           <Card className="h-full">
-            <CardHeader title="Flujo de caja" description="Facturado vs. cobrado · últimos 6 meses" />
+            <CardHeader title="Flujo de caja" description="Facturado vs. cobrado · pulsa un mes para ver su detalle" />
             <div className="px-2 pb-4 pt-3">
               <Chart
                 height={230}
+                onPointClick={(d) => setDetailMonth(String(d.m))}
                 spec={{
                   kind: "bar", xKey: "mes",
                   series: [{ key: "billed", label: "Facturado", color: "muted" }, { key: "collected", label: "Cobrado", color: "success" }],
-                  data: data.cashflow.map((f) => ({ mes: monthLabel(f.month), billed: f.billed, collected: f.collected })),
+                  data: data.cashflow.map((f) => ({ m: f.month, mes: monthLabel(f.month), billed: f.billed, collected: f.collected })),
                 }}
               />
             </div>
@@ -304,16 +308,16 @@ export function DashboardPage() {
 
       {/* Indicadores con tendencia */}
       <div className={cn("grid grid-cols-2 gap-3", isAdmin ? "xl:grid-cols-4" : "xl:grid-cols-2")}>
-        <Kpi label={`Ingresos · ${PERIOD_LABEL[period].toLowerCase()}`} value={data ? formatUSD(data.period.income) : "—"} icon={TrendingUp} tone="brand"
+        <Kpi to={data ? `/reportes?tipo=ingresos&from=${data.period.from}&to=${data.period.to}` : undefined} label={`Ingresos · ${PERIOD_LABEL[period].toLowerCase()}`} value={data ? formatUSD(data.period.income) : "—"} icon={TrendingUp} tone="brand"
           trend={data && <Trend value={data.period.change.income} label={PREV_LABEL[period]} />} spark={<Sparkline values={series.map((s) => s.income)} color={c.sky} className="h-8 w-full" />} />
-        <Kpi label="Por cobrar" value={data ? formatUSD(data.pending.total) : "—"} icon={Receipt} tone={data && Number(data.pending.overdue) > 0 ? "warning" : undefined}
+        <Kpi to="/cobros?status=abiertos" label="Por cobrar" value={data ? formatUSD(data.pending.total) : "—"} icon={Receipt} tone={data && Number(data.pending.overdue) > 0 ? "warning" : undefined}
           trend={data && (data.pending.overdueCount ? <span className="text-[11.5px] text-danger">{formatUSD(data.pending.overdue)} vencido · {data.pending.overdueCount} cobro{data.pending.overdueCount === 1 ? "" : "s"}</span> : <span className="text-[11.5px] text-subtle">{data.pending.count} cobro{data.pending.count === 1 ? "" : "s"} abiertos</span>)} />
         {isAdmin && (
-          <Kpi label={`Gastos · ${PERIOD_LABEL[period].toLowerCase()}`} value={data ? formatUSD(data.period.expenses ?? 0) : "—"} icon={TrendingDown}
+          <Kpi to={data ? `/gastos?from=${data.period.from}&to=${data.period.to}` : undefined} label={`Gastos · ${PERIOD_LABEL[period].toLowerCase()}`} value={data ? formatUSD(data.period.expenses ?? 0) : "—"} icon={TrendingDown}
             trend={data && <Trend value={data.period.change.expenses} inverse label={PREV_LABEL[period]} />} spark={<Sparkline values={series.map((s) => s.expenses)} color={c.violet} className="h-8 w-full" />} />
         )}
         {isAdmin && (
-          <Kpi label={`Utilidad · ${PERIOD_LABEL[period].toLowerCase()}`} value={data ? formatUSD(profit) : "—"} icon={Wallet} tone={data ? (profit >= 0 ? "success" : "danger") : undefined}
+          <Kpi to={data ? `/reportes?tipo=resultados&from=${data.period.from}&to=${data.period.to}` : undefined} label={`Utilidad · ${PERIOD_LABEL[period].toLowerCase()}`} value={data ? formatUSD(profit) : "—"} icon={Wallet} tone={data ? (profit >= 0 ? "success" : "danger") : undefined}
             trend={data && <Trend value={data.period.change.profit} label={PREV_LABEL[period]} />} spark={<Sparkline values={series.map((s) => s.income - s.expenses)} color={c.success} className="h-8 w-full" />} />
         )}
       </div>
@@ -323,6 +327,8 @@ export function DashboardPage() {
           <div key={w.id} className={cn("min-w-0", w.wide && "xl:col-span-2")}>{widget(w.id)}</div>
         ))}
       </div>
+
+      {detailMonth && <MonthDetail month={detailMonth} onClose={() => setDetailMonth(null)} />}
 
       <Dialog open={customizing} onClose={() => setCustomizing(false)} title="Personalizar dashboard" description="Muestra, oculta y ordena las tarjetas. Se guarda en este dispositivo." size="sm"
         footer={<><Button variant="ghost" onClick={() => saveLayout({ order: WIDGETS.map((w) => w.id), hidden: [] })}>Restablecer</Button><Button onClick={() => setCustomizing(false)}>Listo</Button></>}>
@@ -359,10 +365,10 @@ export function DashboardPage() {
   );
 }
 
-function Kpi({ label, value, icon: Icon, tone, trend, spark }: { label: string; value: string; icon: typeof Users; tone?: "brand" | "success" | "warning" | "danger"; trend?: React.ReactNode; spark?: React.ReactNode }) {
+function Kpi({ to, label, value, icon: Icon, tone, trend, spark }: { to?: string; label: string; value: string; icon: typeof Users; tone?: "brand" | "success" | "warning" | "danger"; trend?: React.ReactNode; spark?: React.ReactNode }) {
   const toneCls = { brand: "text-sky", success: "text-success", warning: "text-warning", danger: "text-danger" };
-  return (
-    <div className="relative flex flex-col overflow-hidden rounded-2xl border border-line bg-surface p-4 sm:p-5">
+  const body = (
+    <>
       <div className="flex items-center justify-between gap-2">
         <p className="eyebrow truncate text-[10.5px]">{label}</p>
         <Icon className={cn("size-4 shrink-0", tone ? toneCls[tone] : "text-subtle")} strokeWidth={1.8} />
@@ -370,7 +376,13 @@ function Kpi({ label, value, icon: Icon, tone, trend, spark }: { label: string; 
       <p className={cn("num mt-2.5 text-[20px] font-medium tracking-tight sm:text-[24px]", tone && tone !== "brand" && toneCls[tone])}>{value}</p>
       <div className="mt-1.5 min-h-[20px]">{trend}</div>
       {spark && <div className="-mx-4 -mb-4 mt-2 opacity-90 sm:-mx-5 sm:-mb-5">{spark}</div>}
-    </div>
+    </>
+  );
+  const cls = "group relative flex flex-col overflow-hidden rounded-2xl border border-line bg-surface p-4 transition-colors sm:p-5";
+  return to ? (
+    <Link to={to} className={cn(cls, "hover:border-line-strong")} title="Ver el detalle">{body}</Link>
+  ) : (
+    <div className={cls}>{body}</div>
   );
 }
 

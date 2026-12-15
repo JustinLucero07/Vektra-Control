@@ -10,7 +10,18 @@ type Spec = NonNullable<ReportResult["chart"]>;
 export const shortUSD = (v: number) => (Math.abs(v) >= 1000 ? `$${(v / 1000).toFixed(Math.abs(v) >= 10000 ? 0 : 1)}k` : `$${Math.round(v)}`);
 
 /** Gráfica genérica (barras, líneas, combinada o dona) con los colores del tema actual. */
-export function Chart({ spec, height = 280, money = true }: { spec: Spec; height?: number; money?: boolean }) {
+export function Chart({ spec, height = 280, money = true, onPointClick }: {
+  spec: Spec; height?: number; money?: boolean;
+  /** Al pulsar una barra/punto: recibe la fila de datos de esa categoría (p. ej. el mes). */
+  onPointClick?: (datum: Spec["data"][number], index: number) => void;
+}) {
+  const handleClick = onPointClick
+    ? (state: { activeTooltipIndex?: unknown }) => {
+        const i = Number(state?.activeTooltipIndex);
+        if (Number.isInteger(i) && spec.data[i]) onPointClick(spec.data[i]!, i);
+      }
+    : undefined;
+  const clickable = onPointClick ? { onClick: handleClick, style: { cursor: "pointer" } } : {};
   const c = useThemeColors();
   const color = (k: ChartColor) => (k === "muted" ? c.subtle : c[k]);
   const fmt = (v: number) => (money ? formatUSD(v) : String(v));
@@ -46,7 +57,7 @@ export function Chart({ spec, height = 280, money = true }: { spec: Spec; height
             <Legend iconType="circle" iconSize={8} layout="vertical" align="right" verticalAlign="middle" wrapperStyle={{ fontSize: 12, color: c.muted }} />
           </PieChart>
         ) : spec.kind === "line" ? (
-          <LineChart data={spec.data} margin={{ left: 0, right: 8, top: 8 }}>
+          <LineChart data={spec.data} margin={{ left: 0, right: 8, top: 8 }} {...clickable}>
             {axes}
             {tooltip}
             {legend}
@@ -55,7 +66,7 @@ export function Chart({ spec, height = 280, money = true }: { spec: Spec; height
             ))}
           </LineChart>
         ) : spec.kind === "combo" ? (
-          <ComposedChart data={spec.data} margin={{ left: 0, right: 8, top: 8 }}>
+          <ComposedChart data={spec.data} margin={{ left: 0, right: 8, top: 8 }} {...clickable}>
             {axes}
             {tooltip}
             {legend}
@@ -68,7 +79,7 @@ export function Chart({ spec, height = 280, money = true }: { spec: Spec; height
             )}
           </ComposedChart>
         ) : (
-          <BarChart data={spec.data} margin={{ left: 0, right: 8, top: 8 }} barGap={3}>
+          <BarChart data={spec.data} margin={{ left: 0, right: 8, top: 8 }} barGap={3} {...clickable}>
             {axes}
             {tooltip}
             {legend}

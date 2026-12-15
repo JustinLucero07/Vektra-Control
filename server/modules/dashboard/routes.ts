@@ -25,7 +25,11 @@ const sumExpenses = async (from: string, to: string) => {
   return fromCents(toCents(r?.v));
 };
 
-/** Rango del período elegido y el período anterior equivalente (mismo número de días transcurridos). */
+/**
+ * Período completo elegido (mes, trimestre o año en curso) y el período anterior completo.
+ * Se usa el período entero (no "hasta hoy") para que coincida con la gráfica: así también
+ * cuentan los pagos y gastos registrados con fecha posterior a hoy dentro del mismo período.
+ */
 function periodRanges(period: "month" | "quarter" | "year", now: string) {
   let start: string;
   if (period === "month") start = `${now.slice(0, 7)}-01`;
@@ -34,11 +38,9 @@ function periodRanges(period: "month" | "quarter" | "year", now: string) {
     start = `${now.slice(0, 4)}-${String(q).padStart(2, "0")}-01`;
   } else start = `${now.slice(0, 4)}-01-01`;
   const months = period === "month" ? 1 : period === "quarter" ? 3 : 12;
+  const end = addDays(addMonths(start, months), -1);
   const prevStart = addMonths(start, -months);
-  const elapsed = Math.round((Date.parse(now) - Date.parse(start)) / 86_400_000);
-  const prevEndCandidate = addDays(prevStart, elapsed);
-  const prevEnd = prevEndCandidate < start ? prevEndCandidate : addDays(start, -1);
-  return { cur: { from: start, to: now }, prev: { from: prevStart, to: prevEnd } };
+  return { cur: { from: start, to: end }, prev: { from: prevStart, to: addDays(start, -1) } };
 }
 
 const pct = (cur: number, prev: number) => (prev === 0 ? (cur === 0 ? 0 : null) : Math.round(((cur - prev) / Math.abs(prev)) * 1000) / 10);
@@ -201,3 +203,31 @@ dashboardRouter.get("/", async (req, res) => {
   });
 });
 
+
+/** Detalle de un mes (al pulsar la gráfica): pagos recibidos y gastos, con totales. */
+dashboardRouter.get("/month", async (req, res) => {
+  const { m } = parseQuery(z.object({ m: z.string().regex(/^\d{4}-\d{2}$/, "Mes no válido") }), req);
+  const from = `${m}-01`;
+  const to = addDays(addMonths(from, 1), -1);
+  const [payRows] = await pool.query(
+    `SELECT pa.id, pa.paid_at paidAt, pa.amount, pa.method, pa.reference, i.id invoiceId, i.number, i.concept, c.name clientName
+     FROM payments pa JOIN invoices i ON i.id = pa.invoice_id JOIN clients c ON c.id = i.client_id
+     WHERE pa.paid_at BETWEEN ? AND ? ORDER BY pa.paid_at, pa.id`,
+    [from, to],
+  );
+  const [expRows] = isAdmin(req)
+    ? await pool.query(
+        `SELECT e.id, e.date, e.amount, e.description, e.vendor, ec.name categoryName, ec.color categoryColor
+         FROM expenses e JOIN expense_categories ec ON ec.id = e.category_id WHERE e.date BETWEEN ? AND ? ORDER BY e.date, e.id`,
+        [from, to],
+      )
+    : [[]];
+  const payments = (payRows as { amount: string }[]).map((p) => ({ ...p, amount: Number(p.amount) }));
+  const expenses = (expRows as { amount: string }[]).map((e) => ({ ...e, amount: Number(e.amount) }));
+  const income = payments.reduce((a, p) => a + p.amount, 0);
+  const spent = expenses.reduce((a, e) => a + e.amount, 0);
+  res.json({
+    month: m, from, to, today: today(), payments, expenses,
+    totals: { income: income.toFixed(2), expenses: isAdmin(req) ? spent.toFixed(2) : null, profit: isAdmin(req) ? (income - spent).toFixed(2) : null },
+  });
+});
