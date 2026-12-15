@@ -23,11 +23,14 @@ export function startDiagnosticServer(title: string, lines: string[]) {
   }).listen(port, () => console.error(`⚠️  Modo diagnóstico en el puerto ${port}: ${title}`));
 }
 
-export interface DbContext { host: string; port: number; user: string; name: string; socket?: string; passwordLength: number; passwordHasSpaces: boolean }
+export interface DbContext { host: string; port: number; user: string; name: string; route: string; passwordLength: number; passwordHasSpaces: boolean }
 
 /** Traduce errores comunes de arranque (MySQL, red) a un mensaje útil. */
 export function explainStartupError(err: unknown, db?: DbContext): { title: string; lines: string[] } {
-  const e = err as { code?: string; errno?: number; cause?: { code?: string; sqlMessage?: string }; message?: string };
+  const e = err as {
+    code?: string; errno?: number; cause?: { code?: string; sqlMessage?: string; message?: string }; message?: string;
+    attempts?: { route: string; code: string; message: string }[];
+  };
   const code = e?.cause?.code ?? e?.code ?? "DESCONOCIDO";
   const hints: Record<string, [string, string[]]> = {
     ER_ACCESS_DENIED_ERROR: ["MySQL rechazó el usuario o la contraseña", [
@@ -50,9 +53,13 @@ export function explainStartupError(err: unknown, db?: DbContext): { title: stri
   // "Access denied for user 'u'@'origen'": el origen dice cómo vio MySQL la conexión.
   const seenFrom = (e?.cause?.sqlMessage ?? e?.message ?? "").match(/@'([^']+)'/)?.[1];
   if (seenFrom) extra.push(`MySQL vio la conexión desde: ${seenFrom}`);
+  // Detalle de cada forma de conexión probada (socket y TCP).
+  for (const a of e?.attempts ?? []) extra.push(`Intento por ${a.route}: ${a.code} — ${a.message}`);
+  // Para errores sin código conocido, mostrar el mensaje real.
+  if (!hints[code] && !e?.attempts) extra.push(`Mensaje: ${String(e?.cause?.message ?? e?.message ?? err).slice(0, 300)}`);
   if (db) {
     extra.push(
-      db.socket ? `Conexión usada: socket ${db.socket}` : `Conexión usada: DB_HOST=${db.host} · DB_PORT=${db.port}`,
+      `Configuración: DB_HOST=${db.host} · DB_PORT=${db.port}`,
       `DB_USER=${db.user} · DB_NAME=${db.name}`,
       `DB_PASSWORD recibida: ${db.passwordLength} caracteres${db.passwordHasSpaces ? " (¡tiene espacios al inicio o al final!)" : ""}`,
     );

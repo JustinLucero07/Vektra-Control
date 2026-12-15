@@ -5,7 +5,7 @@ import { createInterface } from "node:readline/promises";
 import { stdin, stdout } from "node:process";
 import { parseArgs } from "node:util";
 import { PASSWORD_MIN } from "../shared/auth";
-import { pool } from "../server/db/client";
+import { initDb, pool } from "../server/db/client";
 import { createUser } from "../server/lib/users";
 
 const { values } = parseArgs({
@@ -51,6 +51,7 @@ async function askHidden(question: string) {
 }
 
 try {
+  await initDb();
   console.log("\n  Vektra Control · Crear usuario\n");
   const role = values.role === "assistant" ? "assistant" : "admin";
   const email = values.email ?? (await ask("  Correo: "));

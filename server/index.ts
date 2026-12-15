@@ -1,6 +1,6 @@
 import { env } from "./config/env";
 import { createApp } from "./app";
-import { dbSocketPath, pool } from "./db/client";
+import { dbRoute, initDb, pool } from "./db/client";
 import { runMigrations } from "./db/migrate";
 import { countUsers, createUser } from "./lib/users";
 import { runJobs } from "./jobs";
@@ -8,6 +8,7 @@ import { ensureDefaultCategories } from "./modules/expenses/routes";
 import { explainStartupError, startDiagnosticServer } from "./config/diagnostic";
 
 async function main() {
+  await initDb();
   if (env.AUTO_MIGRATE) {
     await runMigrations();
     console.log("✓ Migraciones al día");
@@ -52,7 +53,7 @@ main().catch((err) => {
       port: env.DB_PORT,
       user: env.DB_USER,
       name: env.DB_NAME,
-      socket: dbSocketPath,
+      route: dbRoute,
       passwordLength: env.DB_PASSWORD.length,
       passwordHasSpaces: env.DB_PASSWORD !== env.DB_PASSWORD.trim(),
     });

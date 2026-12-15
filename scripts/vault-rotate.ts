@@ -3,12 +3,13 @@
 //      2) npm run vault:rotate
 //      3) Borra VAULT_KEY_PREVIOUS cuando termine sin errores.
 import { eq, isNotNull } from "drizzle-orm";
-import { db, pool } from "../server/db/client";
+import { db, initDb, pool } from "../server/db/client";
 import { users, vaultEntries } from "../server/db/schema";
 import { decrypt, encrypt, needsReencrypt } from "../server/lib/crypto";
 
 let done = 0;
 let failed = 0;
+await initDb();
 try {
   const entries = await db.select().from(vaultEntries);
   for (const e of entries) {

@@ -2,7 +2,7 @@ import { existsSync } from "node:fs";
 import { dirname, resolve } from "node:path";
 import { fileURLToPath } from "node:url";
 import { migrate } from "drizzle-orm/mysql2/migrator";
-import { db } from "./client";
+import { db, initDb } from "./client";
 
 /** Busca la carpeta db/migrations tanto en desarrollo (tsx) como compilado (dist/server). */
 function migrationsFolder() {
@@ -18,6 +18,7 @@ function migrationsFolder() {
 }
 
 export async function runMigrations() {
+  await initDb();
   const folder = migrationsFolder();
   await migrate(db, { migrationsFolder: folder, migrationsTable: "__migrations" });
 }

@@ -2,7 +2,7 @@
 // Uso: npm run db:seed
 import { sql } from "drizzle-orm";
 import { env } from "../server/config/env";
-import { db, pool } from "../server/db/client";
+import { db, initDb, pool } from "../server/db/client";
 import { apps, clients, expenseCategories, expenses, licenses, payments, projects, recurringCharges, reminders, vaultEntries } from "../server/db/schema";
 import { encrypt } from "../server/lib/crypto";
 import { addDays, addMonths, today } from "../server/lib/dates";
@@ -15,6 +15,7 @@ if (env.isProd) {
   process.exit(1);
 }
 
+await initDb();
 try {
   const [existing] = await db.select({ n: sql<number>`COUNT(*)` }).from(clients);
   if (Number(existing?.n) > 0) {
