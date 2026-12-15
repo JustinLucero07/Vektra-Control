@@ -1,12 +1,14 @@
 import { existsSync, readFileSync } from "node:fs";
 import { resolve } from "node:path";
-import { parseEnv } from "node:util";
+import * as util from "node:util";
 import { z } from "zod";
+import { startDiagnosticServer } from "./diagnostic";
 
 // Carga .env si existe (desarrollo). En Hostinger las variables vienen del panel
 // y tienen prioridad: nunca se sobrescriben con el archivo.
 const envFile = resolve(process.cwd(), ".env");
-if (existsSync(envFile)) {
+const parseEnv = (util as { parseEnv?: (s: string) => Record<string, string> }).parseEnv;
+if (parseEnv && existsSync(envFile)) {
   for (const [k, v] of Object.entries(parseEnv(readFileSync(envFile, "utf8")))) {
     if (process.env[k] === undefined) process.env[k] = v;
   }
@@ -32,7 +34,13 @@ const schema = z.object({
   DB_CONNECTION_LIMIT: z.coerce.number().int().min(1).max(20).default(5),
 
   SESSION_SECRET: z.string().min(32, "SESSION_SECRET debe tener al menos 32 caracteres"),
-  VAULT_KEY: z.string().min(1, "VAULT_KEY es obligatoria"),
+  VAULT_KEY: z
+    .string()
+    .min(1, "VAULT_KEY es obligatoria")
+    .refine(
+      (v) => /^[0-9a-f]{64}$/i.test(v.trim()) || Buffer.from(v.trim(), "base64").length === 32,
+      "VAULT_KEY debe ser de 32 bytes en base64 (44 caracteres, genera una con npm run gen:keys)",
+    ),
   VAULT_KEY_PREVIOUS: z.string().optional().default(""),
   CRON_TOKEN: z.string().min(24, "CRON_TOKEN debe tener al menos 24 caracteres"),
 
@@ -55,11 +63,18 @@ const schema = z.object({
 
 const parsed = schema.safeParse(process.env);
 if (!parsed.success) {
+  const lines = parsed.error.issues.map((i) => `${i.path.join(".")}: ${i.message}`);
   console.error("\n❌ Variables de entorno inválidas o faltantes:\n");
-  for (const issue of parsed.error.issues) {
-    console.error(`   • ${issue.path.join(".")}: ${issue.message}`);
+  for (const l of lines) console.error(`   • ${l}`);
+  console.error("\n   Revisa tu .env o las variables de entorno de Hostinger (ver .env.example).\n");
+  if (process.env.NODE_ENV === "production") {
+    // En el hosting: mostrar qué falta en el navegador en lugar de un 503 sin explicación.
+    startDiagnosticServer("Faltan variables de entorno o tienen un valor no válido", [
+      ...lines,
+      "Agrégalas en Hostinger → tu App web → Variables de entorno (ver .env.example).",
+    ]);
+    await new Promise(() => {}); // detiene el resto del arranque
   }
-  console.error("\n   Revisa tu .env (ver .env.example).\n");
   process.exit(1);
 }
 

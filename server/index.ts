@@ -5,6 +5,7 @@ import { runMigrations } from "./db/migrate";
 import { countUsers, createUser } from "./lib/users";
 import { runJobs } from "./jobs";
 import { ensureDefaultCategories } from "./modules/expenses/routes";
+import { explainStartupError, startDiagnosticServer } from "./config/diagnostic";
 
 async function main() {
   if (env.AUTO_MIGRATE) {
@@ -45,5 +46,10 @@ async function main() {
 
 main().catch((err) => {
   console.error("❌ No se pudo iniciar la aplicación:", err);
-  process.exit(1);
+  if (env.isProd) {
+    const { title, lines } = explainStartupError(err);
+    startDiagnosticServer(title, lines);
+  } else {
+    process.exit(1);
+  }
 });
