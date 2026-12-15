@@ -1,6 +1,6 @@
 import { env } from "./config/env";
 import { createApp } from "./app";
-import { pool } from "./db/client";
+import { dbSocketPath, pool } from "./db/client";
 import { runMigrations } from "./db/migrate";
 import { countUsers, createUser } from "./lib/users";
 import { runJobs } from "./jobs";
@@ -47,7 +47,15 @@ async function main() {
 main().catch((err) => {
   console.error("❌ No se pudo iniciar la aplicación:", err);
   if (env.isProd) {
-    const { title, lines } = explainStartupError(err);
+    const { title, lines } = explainStartupError(err, {
+      host: env.DB_HOST,
+      port: env.DB_PORT,
+      user: env.DB_USER,
+      name: env.DB_NAME,
+      socket: dbSocketPath,
+      passwordLength: env.DB_PASSWORD.length,
+      passwordHasSpaces: env.DB_PASSWORD !== env.DB_PASSWORD.trim(),
+    });
     startDiagnosticServer(title, lines);
   } else {
     process.exit(1);

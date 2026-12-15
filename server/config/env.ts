@@ -31,6 +31,7 @@ const schema = z.object({
   DB_PASSWORD: z.string().default(""),
   DB_NAME: z.string().min(1),
   DB_SSL: bool,
+  DB_SOCKET: z.string().optional().default(""),
   DB_CONNECTION_LIMIT: z.coerce.number().int().min(1).max(20).default(5),
 
   SESSION_SECRET: z.string().min(32, "SESSION_SECRET debe tener al menos 32 caracteres"),

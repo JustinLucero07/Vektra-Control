@@ -23,8 +23,10 @@ export function startDiagnosticServer(title: string, lines: string[]) {
   }).listen(port, () => console.error(`⚠️  Modo diagnóstico en el puerto ${port}: ${title}`));
 }
 
+export interface DbContext { host: string; port: number; user: string; name: string; socket?: string; passwordLength: number; passwordHasSpaces: boolean }
+
 /** Traduce errores comunes de arranque (MySQL, red) a un mensaje útil. */
-export function explainStartupError(err: unknown): { title: string; lines: string[] } {
+export function explainStartupError(err: unknown, db?: DbContext): { title: string; lines: string[] } {
   const e = err as { code?: string; errno?: number; cause?: { code?: string; sqlMessage?: string }; message?: string };
   const code = e?.cause?.code ?? e?.code ?? "DESCONOCIDO";
   const hints: Record<string, [string, string[]]> = {
@@ -44,5 +46,16 @@ export function explainStartupError(err: unknown): { title: string; lines: strin
     ]],
   };
   const [title, lines] = hints[code] ?? ["Error al iniciar", [`Código: ${code}. Revisa los registros (logs) de la app en Hostinger.`]];
-  return { title, lines: [...lines, `Código técnico: ${code}`] };
+  const extra: string[] = [];
+  // "Access denied for user 'u'@'origen'": el origen dice cómo vio MySQL la conexión.
+  const seenFrom = (e?.cause?.sqlMessage ?? e?.message ?? "").match(/@'([^']+)'/)?.[1];
+  if (seenFrom) extra.push(`MySQL vio la conexión desde: ${seenFrom}`);
+  if (db) {
+    extra.push(
+      db.socket ? `Conexión usada: socket ${db.socket}` : `Conexión usada: DB_HOST=${db.host} · DB_PORT=${db.port}`,
+      `DB_USER=${db.user} · DB_NAME=${db.name}`,
+      `DB_PASSWORD recibida: ${db.passwordLength} caracteres${db.passwordHasSpaces ? " (¡tiene espacios al inicio o al final!)" : ""}`,
+    );
+  }
+  return { title, lines: [...lines, ...extra, `Código técnico: ${code}`] };
 }

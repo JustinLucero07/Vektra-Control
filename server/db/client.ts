@@ -1,3 +1,4 @@
+import { existsSync } from "node:fs";
 import mysql from "mysql2/promise";
 import { drizzle } from "drizzle-orm/mysql2";
 import { env } from "../config/env";
@@ -5,9 +6,22 @@ import * as schema from "./schema";
 
 const LOCAL_HOSTS = new Set(["localhost", "127.0.0.1", "::1"]);
 
+/**
+ * En hosting compartido (Hostinger) el usuario MySQL suele tener permiso solo como
+ * 'usuario'@'localhost' por socket Unix, no por TCP. Si DB_HOST es localhost y existe
+ * el socket, se usa automáticamente. DB_SOCKET permite indicarlo a mano.
+ */
+const SOCKET_CANDIDATES = [
+  "/var/run/mysqld/mysqld.sock",
+  "/run/mysqld/mysqld.sock",
+  "/var/lib/mysql/mysql.sock",
+  "/tmp/mysql.sock",
+];
+export const dbSocketPath =
+  env.DB_SOCKET || (env.DB_HOST === "localhost" ? SOCKET_CANDIDATES.find((p) => existsSync(p)) : undefined);
+
 export const pool = mysql.createPool({
-  host: env.DB_HOST,
-  port: env.DB_PORT,
+  ...(dbSocketPath ? { socketPath: dbSocketPath } : { host: env.DB_HOST, port: env.DB_PORT }),
   user: env.DB_USER,
   password: env.DB_PASSWORD,
   database: env.DB_NAME,
