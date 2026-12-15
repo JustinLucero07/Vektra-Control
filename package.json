@@ -14,7 +14,7 @@
     "build": "npm run build:client && npm run build:server",
     "build:client": "vite build",
     "build:server": "node scripts/build-server.mjs",
-    "start": "node dist/server/index.js",
+    "start": "node server.js",
     "typecheck": "tsc --noEmit -p tsconfig.json",
     "db:generate": "drizzle-kit generate",
     "db:migrate": "tsx scripts/migrate.ts",
@@ -66,5 +66,6 @@
     "concurrently": "^10.1.0",
     "drizzle-kit": "^0.31.11",
     "typescript": "^7.0.2"
-  }
+  },
+  "main": "server.js"
 }

@@ -141,7 +141,7 @@ git push -u origin main
    | Comando de instalación | `npm install` |
    | Comando de compilación | `npm run build` |
    | Comando de inicio | `npm start` |
-   | Archivo de entrada (si lo pide) | `dist/server/index.js` |
+   | Archivo de entrada | `server.js` (viene así por defecto; arranca `dist/server/index.js`) |
 
 ### Paso 4. Variables de entorno
 
