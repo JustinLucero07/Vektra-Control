@@ -24,3 +24,30 @@ export const endOfDay = (ymd: string) => new Date(startOfDay(ymd).getTime() + 86
 export function today(tz = env.APP_TIMEZONE) {
   return new Intl.DateTimeFormat("en-CA", { timeZone: tz, year: "numeric", month: "2-digit", day: "2-digit" }).format(new Date());
 }
+
+/** Suma días a una fecha "YYYY-MM-DD". */
+export function addDays(ymd: string, days: number) {
+  const d = new Date(`${ymd}T12:00:00Z`);
+  d.setUTCDate(d.getUTCDate() + days);
+  return d.toISOString().slice(0, 10);
+}
+
+/** Suma meses a una fecha "YYYY-MM-DD" (ajusta al último día si el mes es más corto). */
+export function addMonths(ymd: string, months: number) {
+  const [y, m, d] = ymd.split("-").map(Number) as [number, number, number];
+  const target = new Date(Date.UTC(y, m - 1 + months, 1, 12));
+  const lastDay = new Date(Date.UTC(target.getUTCFullYear(), target.getUTCMonth() + 1, 0, 12)).getUTCDate();
+  target.setUTCDate(Math.min(d, lastDay));
+  return target.toISOString().slice(0, 10);
+}
+
+/** "YYYY-MM" siguiente. */
+export function nextPeriod(period: string) {
+  return addMonths(`${period}-01`, 1).slice(0, 7);
+}
+
+/** Primer y último día del mes de una fecha "YYYY-MM-DD". */
+export function monthRange(ymd: string) {
+  const start = `${ymd.slice(0, 7)}-01`;
+  return { start, end: addDays(addMonths(start, 1), -1) };
+}
